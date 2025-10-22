@@ -1,0 +1,207 @@
+import { CFlow, Flow, isCFlow, isFlowNode } from './type'
+
+/**
+ * 
+  示例：
+  针对 ['start', [['a1'], ['a2']], 'middle', [['b1', 'b2'], ['b3']], 'end'] 左对齐的链路
+  1. 分析结构，找出所有CFlow并计算最大行数 maxSFlowRows = 2, displayRows = 3, middleRowIndex = 1
+  2. 构建二维数组 rows = [[], [], []]，每行数据为 string 或 number, string 为要打印的节点名称，number 表示需要渲染多少个空格， '-' 表示连接符
+  3. 依次遍历流程图节点
+    3.1 ’start‘, 填充中间行，并给其余行增加相同宽度的空格，rows:
+      [
+        [5],
+        ['start'],
+        [5],
+      ]
+    再添加连接符，rows:
+      [
+        [8],
+        ['start', 1, '-', 1],
+        [8],
+      ]
+    3.2 [['a1'], ['a2']], 填充对应行，并给中间行增加相同宽度的空格，rows:
+      [
+        [8, 'a1'],
+        ['start', 1, '-', 3],
+        [8, 'a2'],
+      ]
+      添加连接符和空行
+      [
+        [8, 'a1', 3],
+        ['start', 1, '-', 4， '-', 1],
+        [8, 'a2', 3],
+      ]
+    3.3 依次类推，最终得到 
+      [
+        [8, 'a1', 12, 'b1', 1,'-', 1, 'b2'],
+        ['start', 1,'-', 4, '-', 'middle', 1,'-', 9, '-', 1, 'end'],
+        [8, 'a1', 12, 'b3'],
+      ]
+  4. 渲染每一行（直接使用已计算好的内容）
+          a1            b1 - b2
+  start -    - middle -         - end
+          a2            b3
+ */
+function flowToString(flow: Flow): string {
+  if (!flow || flow.length === 0) return ''
+
+  // 1. 分析结构，找出所有CFlow并计算最大行数
+  const cflowElements = flow.filter(isCFlow) as CFlow[]
+  if (cflowElements.length === 0) {
+    // 没有CFlow，直接连接节点
+    return flow.map(el => (isFlowNode(el) ? el.id : String(el))).join(' - ')
+  }
+
+  // 计算最大SFlow行数
+  const maxSFlowRows = Math.max(...cflowElements.map(c => c.sFlows.length))
+
+  // 2. 计算显示行数（确保为奇数以便垂直居中）
+  const displayRows = maxSFlowRows % 2 === 1 ? maxSFlowRows : maxSFlowRows + 1
+  const middleRowIndex = Math.floor(displayRows / 2)
+
+  // 3. 构建二维数组，每行记录该行的元素信息
+  const rows: Array<Array<string | number>> = []
+  for (let i = 0; i < displayRows; i++) {
+    rows.push([])
+  }
+
+  // 4. 先计算每个元素的最大宽度
+  const elementWidths: number[] = []
+  for (let i = 0; i < flow.length; i++) {
+    const element = flow[i]
+    let maxWidth = 0
+
+    if (isFlowNode(element)) {
+      maxWidth = element.id.length
+    } else if (isCFlow(element)) {
+      // 计算CFlow中所有SFlow的最大宽度
+      element.sFlows.forEach(sFlow => {
+        const lineContent = sFlow.nodes.map(node => node.id).join(' - ')
+        maxWidth = Math.max(maxWidth, lineContent.length)
+      })
+    }
+
+    elementWidths.push(maxWidth)
+  }
+
+  // 5. 依次遍历流程图节点，填充二维数组
+  for (let i = 0; i < flow.length; i++) {
+    const element = flow[i]
+    const elementWidth = elementWidths[i]
+    const isLast = i === flow.length - 1
+
+    if (isFlowNode(element)) {
+      // 单节点：填充中间行，并给其余行增加相同宽度的空格
+      for (let row = 0; row < displayRows; row++) {
+        if (row === middleRowIndex) {
+          rows[row].push(element.id)
+        } else {
+          rows[row].push(elementWidth)
+        }
+      }
+
+      // 添加连接符（如果不是最后一个元素）
+      if (!isLast) {
+        for (let row = 0; row < displayRows; row++) {
+          if (row === middleRowIndex) {
+            rows[row].push(1, '-', 1)
+          } else {
+            rows[row].push(3)
+          }
+        }
+      }
+    } else if (isCFlow(element)) {
+      // CFlow：填充对应行，并给其他行增加相同宽度的空格
+      const sFlowRows = element.sFlows.length
+      const startRow = middleRowIndex - Math.floor(sFlowRows / 2)
+
+      // 填充CFlow内容
+      element.sFlows.forEach((sFlow, sFlowIndex) => {
+        const targetRow = startRow + sFlowIndex
+        const lineContent = sFlow.nodes.map(node => node.id).join(' - ')
+
+        // 根据对齐方式计算最终内容
+        let finalContent = lineContent
+        if (element.align === 'right') {
+          finalContent = lineContent.padStart(elementWidth)
+        } else if (element.align === 'justify' && lineContent.includes(' - ')) {
+          finalContent = justifyLine(lineContent, elementWidth)
+        } else {
+          // 左对齐，默认
+          finalContent = lineContent.padEnd(elementWidth)
+        }
+
+        rows[targetRow].push(finalContent)
+      })
+
+      // 给其他行添加空格
+      for (let row = 0; row < displayRows; row++) {
+        if (row < startRow || row >= startRow + sFlowRows) {
+          rows[row].push(elementWidth)
+        }
+      }
+
+      // 添加连接符（如果不是最后一个元素）
+      if (!isLast) {
+        for (let row = 0; row < displayRows; row++) {
+          if (row === middleRowIndex) {
+            rows[row].push(1, '-', 1)
+          } else {
+            rows[row].push(3)
+          }
+        }
+      }
+    }
+  }
+
+  // 6. 渲染每一行
+  const resultLines: string[] = []
+  for (let row = 0; row < displayRows; row++) {
+    let lineContent = ''
+    for (const item of rows[row]) {
+      if (typeof item === 'string') {
+        lineContent += item
+      } else if (typeof item === 'number') {
+        lineContent += ' '.repeat(item)
+      }
+    }
+    resultLines.push(lineContent)
+  }
+
+  return resultLines.join('\n')
+}
+
+function justifyLine(line: string, targetWidth: number): string {
+  const parts = line.split(' - ')
+  if (parts.length <= 1) return line
+
+  // 计算总字符长度（不包括连接符）
+  const totalChars = parts.reduce((sum, part) => sum + part.length, 0)
+
+  // 计算需要分配的总空格数
+  const totalSpaces = targetWidth - totalChars - (parts.length - 1) * 3 // 每个 " - " 占3个字符
+
+  if (totalSpaces <= 0) {
+    return line
+  }
+
+  const gaps = parts.length - 1
+  const baseSpaces = Math.floor(totalSpaces / gaps)
+  const extraSpaces = totalSpaces % gaps
+
+  let result = parts[0]
+  for (let i = 1; i < parts.length; i++) {
+    const extraSpace = i <= extraSpaces ? 1 : 0
+    const totalGapSpaces = baseSpaces + extraSpace
+
+    // 在 " - " 前后分配额外空格
+    const spacesBefore = Math.floor(totalGapSpaces / 2)
+    const spacesAfter = totalGapSpaces - spacesBefore
+
+    result += ' '.repeat(spacesBefore) + ' - ' + ' '.repeat(spacesAfter) + parts[i]
+  }
+
+  return result
+}
+
+export default flowToString
