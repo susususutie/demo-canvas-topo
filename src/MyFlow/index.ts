@@ -2,7 +2,7 @@ import { createMockFlow } from './mock'
 import flowToString from './flowToString'
 
 function main() {
-  const emptyFlow = createMockFlow(
+  const mockFlow = createMockFlow(
     [
       'start',
       [['aa1'], ['a2'], ['a3']],
@@ -15,7 +15,8 @@ function main() {
     ],
     'left'
   )
-  console.log(flowToString(emptyFlow))
+
+  console.log(flowToString(mockFlow))
 }
 
 main()
