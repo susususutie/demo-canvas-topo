@@ -46,14 +46,14 @@ function flowToString(flow: Flow): string {
   if (!flow || flow.length === 0) return ''
 
   // 1. 分析结构，找出所有CFlow并计算最大行数
-  const cflowElements = flow.filter(isCFlow) as CFlow[]
-  if (cflowElements.length === 0) {
+  const cFlowElements = flow.filter(isCFlow) as CFlow[]
+  if (cFlowElements.length === 0) {
     // 没有CFlow，直接连接节点
     return flow.map(el => (isFlowNode(el) ? el.id : String(el))).join(' - ')
   }
 
   // 计算最大SFlow行数
-  const maxSFlowRows = Math.max(...cflowElements.map(c => c.sFlows.length))
+  const maxSFlowRows = Math.max(...cFlowElements.map(c => c.sFlows.length))
 
   // 2. 计算显示行数（确保为奇数以便垂直居中）
   const displayRows = maxSFlowRows % 2 === 1 ? maxSFlowRows : maxSFlowRows + 1
@@ -110,14 +110,31 @@ function flowToString(flow: Flow): string {
           }
         }
       }
-    } else if (isCFlow(element)) {
+
+      continue
+    }
+    if (isCFlow(element)) {
       // CFlow：填充对应行，并给其他行增加相同宽度的空格
       const sFlowRows = element.sFlows.length
       const startRow = middleRowIndex - Math.floor(sFlowRows / 2)
+      const sFlowIndexList = element.sFlows.map((_, sFlowIndex) => {
+        let targetRow = startRow + sFlowIndex
+        if (sFlowRows % 2 === 0 && targetRow >= middleRowIndex) {
+          targetRow += 1
+        }
+        return targetRow
+      })
 
-      // 填充CFlow内容
-      element.sFlows.forEach((sFlow, sFlowIndex) => {
-        const targetRow = startRow + sFlowIndex
+      // 遍历所有行，有些需要填充空格，有些需要填充CFlow内容
+      let sFlowIndex = 0
+      for (let rowIndex = 0; rowIndex < displayRows; rowIndex++) {
+        // 判断该行是否有CFlow内容
+        if (!sFlowIndexList.includes(rowIndex)) {
+          rows[rowIndex].push(elementWidth)
+          continue
+        }
+        const sFlow = element.sFlows[sFlowIndex]
+        sFlowIndex += 1
         const lineContent = sFlow.nodes.map(node => node.id).join(' - ')
 
         // 根据对齐方式计算最终内容
@@ -131,14 +148,7 @@ function flowToString(flow: Flow): string {
           finalContent = lineContent.padEnd(elementWidth)
         }
 
-        rows[targetRow].push(finalContent)
-      })
-
-      // 给其他行添加空格
-      for (let row = 0; row < displayRows; row++) {
-        if (row < startRow || row >= startRow + sFlowRows) {
-          rows[row].push(elementWidth)
-        }
+        rows[rowIndex].push(finalContent)
       }
 
       // 添加连接符（如果不是最后一个元素）
