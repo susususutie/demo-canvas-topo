@@ -1,4 +1,4 @@
-import { FlowLayout, isCFlow, isFlowNode } from './type'
+import { FlowLayout, isCFlowLayout, isFlowNodeLayout } from './type'
 
 /**
  * 将 FlowLayout 渲染成 html 字符串
@@ -7,7 +7,7 @@ export default function renderHtmlStr(flowLayout: FlowLayout): string {
   const htmlStrList: string[] = []
 
   flowLayout.nodes.forEach(flowNode => {
-    if (isFlowNode(flowNode)) {
+    if (isFlowNodeLayout(flowNode)) {
       htmlStrList.push(`
         <div style="position:absolute;background-color:#0000000f;width:${flowNode.width}px;height:${flowNode.height}px;left:${flowNode.left}px;top:${flowNode.top}px;">
           ${flowNode.id}<br />
@@ -16,7 +16,7 @@ export default function renderHtmlStr(flowLayout: FlowLayout): string {
           <div style="position:absolute;border:1px solid #0000001f;top:-${flowNode.marginTop}px;left:-${flowNode.marginLeft}px;bottom:-${flowNode.marginBottom}px;right:-${flowNode.marginRight}px;"></div>
         </div>`)
     }
-    if (flowNode.type === 'cFlow') {
+    if (isCFlowLayout(flowNode)) {
       htmlStrList.push(`
         <div style="position:absolute;background-color:#0000000f;width:${flowNode.width}px;height:${flowNode.height}px;left:${flowNode.left}px;top:${flowNode.top}px;">
           ${
@@ -28,17 +28,20 @@ export default function renderHtmlStr(flowLayout: FlowLayout): string {
 
                     <div style="position:absolute;border:1px solid #00000000;top:-${sFlow.marginTop}px;left:-${sFlow.marginLeft}px;bottom:-${sFlow.marginBottom}px;right:-${sFlow.marginRight}px;"></div>
 
-                  ${
-                    sFlow.nodes.map(node => `
+                  ${sFlow.nodes
+                    .map(
+                      node => `
                       <div style="position:absolute;background-color:#0000000f;width:${node.width}px;height:${node.height}px;left:${node.left}px;top:${node.top}px;">
                         ${node.id}<br />
                         top:${node.top};left:${node.left};<br />
                         ${node.width}x${node.height}<br />
 
                       </div>
-                      `).join('')
-                  }
-                  </div>`)
+                      `
+                    )
+                    .join('')}
+                  </div>`
+              )
               .join('')
           }
                     <div style="position:absolute;border:1px solid #00000000;top:-${flowNode.marginTop}px;left:-${flowNode.marginLeft}px;bottom:-${flowNode.marginBottom}px;right:-${flowNode.marginRight}px;"></div>

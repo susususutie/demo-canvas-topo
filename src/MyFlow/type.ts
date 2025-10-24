@@ -86,10 +86,22 @@ export const isFlowNode = (value: unknown): value is FlowNode => {
   return value !== null && typeof value === 'object' && (value as FlowNode).type === 'node'
 }
 
+export const isFlowNodeLayout = (value: unknown): value is FlowNodeLayout => {
+  return isFlowNode(value) && 'left' in value && 'top' in value
+}
+
 export const isSFlow = (value: unknown): value is SFlow => {
   return value !== null && typeof value === 'object' && (value as SFlow).type === 'sFlow'
 }
 
+export const isSFlowLayout = (value: unknown): value is SFlowLayout => {
+  return isSFlow(value) && 'left' in value && 'top' in value
+}
+
 export const isCFlow = (value: unknown): value is CFlow => {
   return value !== null && typeof value === 'object' && (value as CFlow).type === 'cFlow'
+}
+
+export const isCFlowLayout = (value: unknown): value is CFlowLayout => {
+  return isCFlow(value) && 'left' in value && 'top' in value
 }
