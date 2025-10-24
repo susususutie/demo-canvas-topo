@@ -82,6 +82,26 @@ export type FlowLayout = {
   height: number
 }
 
+export type Edge11 = {
+  type: '1-1'
+  id: string
+  source: { id: string; x: number; y: number }
+  target: { id: string; x: number; y: number }
+}
+export type Edge1N = {
+  type: '1-n'
+  id: string
+  source: { id: string; x: number; y: number }
+  targets: { id: string; x: number; y: number }[]
+}
+export type EdgeN1 = {
+  type: 'n-1'
+  id: string
+  sources: { id: string; x: number; y: number }[]
+  target: { id: string; x: number; y: number }
+}
+export type EdgeLayout = (Edge11 | Edge1N | EdgeN1)[]
+
 export const isFlowNode = (value: unknown): value is FlowNode => {
   return value !== null && typeof value === 'object' && (value as FlowNode).type === 'node'
 }
@@ -104,4 +124,16 @@ export const isCFlow = (value: unknown): value is CFlow => {
 
 export const isCFlowLayout = (value: unknown): value is CFlowLayout => {
   return isCFlow(value) && 'left' in value && 'top' in value
+}
+
+export const isEdge11 = (value: unknown): value is Edge11 => {
+  return value !== null && typeof value === 'object' && (value as Edge11).type === '1-1'
+}
+
+export const isEdge1N = (value: unknown): value is Edge1N => {
+  return value !== null && typeof value === 'object' && (value as Edge1N).type === '1-n'
+}
+
+export const isEdgeN1 = (value: unknown): value is EdgeN1 => {
+  return value !== null && typeof value === 'object' && (value as EdgeN1).type === 'n-1'
 }

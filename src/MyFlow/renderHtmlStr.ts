@@ -1,5 +1,14 @@
 import { FlowLayout, isCFlowLayout, isFlowNodeLayout } from './type'
 
+function drawNode(node: { id: string; width: number; height: number; top: number; left: number }) {
+  const position = `width:${node.width}px;height:${node.height}px;left:${node.left}px;top:${node.top}px;`
+  return `<div
+  onclick="console.log('click node ${node.id}')"
+  style="position:absolute;${position}background-color:#0000000f;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+    ${node.id}
+  </div>`
+}
+
 /**
  * 将 FlowLayout 渲染成 html 字符串
  */
@@ -8,44 +17,22 @@ export default function renderHtmlStr(flowLayout: FlowLayout): string {
 
   flowLayout.nodes.forEach(flowNode => {
     if (isFlowNodeLayout(flowNode)) {
-      htmlStrList.push(`
-        <div style="position:absolute;background-color:#0000000f;width:${flowNode.width}px;height:${flowNode.height}px;left:${flowNode.left}px;top:${flowNode.top}px;">
-          ${flowNode.id}<br />
-          top:${flowNode.top};left:${flowNode.left};<br />
-          ${flowNode.width}x${flowNode.height}<br />
-          <div style="position:absolute;border:1px solid #0000001f;top:-${flowNode.marginTop}px;left:-${flowNode.marginLeft}px;bottom:-${flowNode.marginBottom}px;right:-${flowNode.marginRight}px;"></div>
-        </div>`)
+      htmlStrList.push(drawNode(flowNode))
     }
     if (isCFlowLayout(flowNode)) {
       htmlStrList.push(`
-        <div style="position:absolute;background-color:#0000000f;width:${flowNode.width}px;height:${flowNode.height}px;left:${flowNode.left}px;top:${flowNode.top}px;">
+        <div style="position:absolute;width:${flowNode.width}px;height:${flowNode.height}px;left:${flowNode.left}px;top:${flowNode.top}px;">
           ${
             // sFlows
             flowNode.sFlows
               .map(
                 sFlow => `
                   <div style="position:absolute;width:${sFlow.width}px;height:${sFlow.height}px;left:${sFlow.left}px;top:${sFlow.top}px;">
-
-                    <div style="position:absolute;border:1px solid #00000000;top:-${sFlow.marginTop}px;left:-${sFlow.marginLeft}px;bottom:-${sFlow.marginBottom}px;right:-${sFlow.marginRight}px;"></div>
-
-                  ${sFlow.nodes
-                    .map(
-                      node => `
-                      <div style="position:absolute;background-color:#0000000f;width:${node.width}px;height:${node.height}px;left:${node.left}px;top:${node.top}px;">
-                        ${node.id}<br />
-                        top:${node.top};left:${node.left};<br />
-                        ${node.width}x${node.height}<br />
-
-                      </div>
-                      `
-                    )
-                    .join('')}
+                    ${sFlow.nodes.map(node => drawNode(node)).join('')}
                   </div>`
               )
               .join('')
           }
-                    <div style="position:absolute;border:1px solid #00000000;top:-${flowNode.marginTop}px;left:-${flowNode.marginLeft}px;bottom:-${flowNode.marginBottom}px;right:-${flowNode.marginRight}px;"></div>
-
         </div>`)
     }
   })
