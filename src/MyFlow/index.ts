@@ -5,8 +5,11 @@ import computeFlowLayout from './computeFlowLayout'
 import computeEdgeLayout from './computeEdgeLayout'
 import renderEdgeCanvas from './renderEdgeCanvas'
 import renderNodeCanvas from './renderNodeCanvas'
+import { EdgeLayout, FlowLayout } from './type'
+import renderHtmlStr from './renderHtmlStr'
+import renderEdgeHtmlStr from './renderEdgeHtmlStr'
 
-function main() {
+function main(renderType: string) {
   const mockFlow = createMockFlow(
     [
       {
@@ -49,21 +52,31 @@ function main() {
   const edgeLayout = computeEdgeLayout(flowLayout)
   console.log(edgeLayout)
 
-  const htmlStr = '' // renderHtmlStr(flowLayout)
-  const edgeHtmlStr = '' // renderEdgeHtmlStr(edgeLayout, { width: flowLayout.width, height: flowLayout.height })
+  if (renderType === 'html') {
+    renderHtml(flowLayout, edgeLayout)
+  } else {
+    renderCanvas(flowLayout, edgeLayout)
+  }
+}
 
-  document.getElementById('root')!.innerHTML =
-    `<div style="position:relative;">${htmlStr} ${edgeHtmlStr} <div style="position:absolute;top:0;left:0;width:${flowLayout.width}px;height:${flowLayout.height}px;pointer-events:none;" class="canvas"></div></div>`
-
-  const canvasWrapper = document.querySelector('.canvas')!
+function renderCanvas(flowLayout: FlowLayout, edgeLayout: EdgeLayout) {
+  const app = document.getElementById('root')!
   const canvas = document.createElement('canvas')
   canvas.width = flowLayout.width
   canvas.height = flowLayout.height
   const context = canvas.getContext('2d')!
-  canvasWrapper.appendChild(canvas)
+  app.appendChild(canvas)
 
-  renderEdgeCanvas(context, edgeLayout)
   renderNodeCanvas(context, flowLayout)
+  renderEdgeCanvas(context, edgeLayout)
 }
 
-main()
+function renderHtml(flowLayout: FlowLayout, edgeLayout: EdgeLayout) {
+  const app = document.getElementById('root')!
+
+  const htmlStr = renderHtmlStr(flowLayout)
+  const edgeHtmlStr = renderEdgeHtmlStr(edgeLayout, { width: flowLayout.width, height: flowLayout.height })
+  app.innerHTML = `<div style="position:relative;">${htmlStr} ${edgeHtmlStr}</div>`
+}
+
+main('canvas')

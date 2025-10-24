@@ -20,10 +20,14 @@ function drawLine(context: CanvasRenderingContext2D, p1: { x: number; y: number 
   const x2 = p2.x
   const y2 = p2.y
 
+  context.save()
   context.beginPath()
   context.moveTo(x1, y1)
+  context.lineWidth = 1
+  context.strokeStyle = '#49b9ad'
   context.lineTo(x2, y2)
   context.stroke()
+  context.restore()
 }
 
 function drawLineOne2Multi(
