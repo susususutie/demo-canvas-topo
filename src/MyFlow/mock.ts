@@ -1,21 +1,34 @@
 import { FlowNode, SFlow, CFlow, Flow } from './type'
 
-function createFlowNode(id?: string): FlowNode {
-  const shape = ['type1', 'type2', 'type3'][Math.floor(Math.random() * 3)] as 'type1' | 'type2' | 'type3'
+function createSize() {
+  return Math.floor(Math.random() * 10) * 30 + 60
+}
+function createMargin() {
+  return Math.floor(Math.random() * 10) * 10 + 10
+}
+function createFlowNode(cfg?: string | Partial<FlowNode>): FlowNode {
+  const config = typeof cfg === 'string' ? { id: cfg } : cfg || {}
+  const shape =
+    config.shape || (['type1', 'type2', 'type3'][Math.floor(Math.random() * 3)] as 'type1' | 'type2' | 'type3')
+  if (!config.id) {
+    config.id = `${shape}_${Math.random().toString(36).substring(2, 15)}_${Date.now()}`
+  }
   return {
     type: 'node',
-    id: id || `${shape}_${Math.random().toString(36).substring(2, 15)}_${Date.now()}`,
+    id: config.id,
     shape,
-    width: Math.floor(Math.random() * 100) + 100, // 100-200
-    height: Math.floor(Math.random() * 100) + 100, // 100-200
-    marginTop: Math.floor(Math.random() * 10) + 10, // 10-20
-    marginRight: Math.floor(Math.random() * 10) + 10, // 10-20
-    marginBottom: Math.floor(Math.random() * 10) + 10, // 10-20
-    marginLeft: Math.floor(Math.random() * 10) + 10, // 10-20
+    width: createSize(),
+    height: createSize(),
+    marginTop: createMargin(),
+    marginRight: createMargin(),
+    marginBottom: createMargin(),
+    marginLeft: createMargin(),
+    ...config,
   }
 }
 
-function createSFlow(nodes: FlowNode[]): SFlow {
+export function createSFlow(nodes: FlowNode[]): SFlow | null {
+  if (!nodes.length) return null
   // 计算宽度时，考虑左右 margin 的影响，第一个节点左 margin 不计入，最后一个节点右 margin 不计入
   // 且两个节点间的间距会合并，取两者最大值
   const width = nodes.reduce((acc, node, index) => {
@@ -42,7 +55,7 @@ function createSFlow(nodes: FlowNode[]): SFlow {
   }
 }
 
-function createCFlow(sFlows: SFlow[], align?: 'left' | 'right' | 'justify'): CFlow {
+function createCFlow(sFlows: SFlow[], align: 'left' | 'right' | 'justify' = 'left'): CFlow {
   const width = Math.max(...sFlows.map(sFlow => sFlow.width))
   // 计算高度时，取所有 sFlow 的高度和其上下 margin，上下相邻 sFlow 的 margin 会合并，取两者最大值
   const height = sFlows.reduce((acc, sFlow, index) => {
@@ -83,21 +96,20 @@ function createCFlow(sFlows: SFlow[], align?: 'left' | 'right' | 'justify'): CFl
 /**
  * 通过形如 ['a', 'b', 'c'] 或['a', [['b', 'c'], 'd'], 'e'] 这样的数组，创建一个流程图
  */
-export function createMockFlow(flow: (string | string[][])[], align?: 'left' | 'right' | 'justify'): Flow {
+export function createMockFlow(
+  flow: (string | Partial<FlowNode> | string[][])[],
+  align: 'left' | 'right' | 'justify' = 'left'
+): Flow {
   return flow
     .map(item => {
-      if (typeof item === 'string') {
-        return createFlowNode(item)
-      }
       if (Array.isArray(item)) {
         if (item.length < 2) {
           return undefined
         }
-        return createCFlow(
-          item.map(row => createSFlow(row.map(node => createFlowNode(node)))),
-          align
-        )
+        const sFlows = item.map(row => createSFlow(row.map(node => createFlowNode(node)))).filter(Boolean) as SFlow[]
+        return createCFlow(sFlows, align)
       }
+      return createFlowNode(item)
     })
     .filter(Boolean) as Flow
 }

@@ -4,7 +4,7 @@
  */
 export type FlowNode = {
   id: string
-  type: 'node',
+  type: 'node'
   shape: 'type1' | 'type2' | 'type3'
   width: number
   height: number
@@ -12,6 +12,11 @@ export type FlowNode = {
   marginRight: number
   marginBottom: number
   marginLeft: number
+}
+
+export type FlowNodeLayout = FlowNode & {
+  left: number
+  top: number
 }
 
 /**
@@ -28,18 +33,24 @@ export type SFlow = {
   marginLeft: number
 }
 
+export type SFlowLayout = Omit<SFlow, 'nodes'> & {
+  left: number
+  top: number
+  nodes: FlowNodeLayout[]
+}
+
 /**
  * 多条简单流程图并联而成，自身宽度不能小于 sFlow 的最大宽度，自身高度不能小于 sFlow 的总高度
  * SFlow 必须大于等于2条
  * 对齐方式示例(用不同数量字符表示节点宽度)：
  * - left: 左对齐
- *  aa - b - c 
+ *  aa - b - c
  *  d - eeee
  * - right: 右对齐
- *  aa - b - c 
+ *  aa - b - c
  *    d - eeee
  * - justify: 两端对齐
- *  aa - b - c 
+ *  aa - b - c
  *  d  -  eeee
  */
 export type CFlow = {
@@ -54,11 +65,22 @@ export type CFlow = {
   marginLeft: number
 }
 
+export type CFlowLayout = Omit<CFlow, 'sFlows'> & {
+  left: number
+  top: number
+  sFlows: SFlowLayout[]
+}
+
 /**
  * 整体流程图，由单个节点或 CFlow 串联而成，暂不支持 CFlow 后紧跟一个 CFlow 的情况
  */
 export type Flow = (FlowNode | CFlow)[]
 
+export type FlowLayout = {
+  nodes: (FlowNodeLayout | CFlowLayout)[]
+  width: number
+  height: number
+}
 
 export const isFlowNode = (value: unknown): value is FlowNode => {
   return value !== null && typeof value === 'object' && (value as FlowNode).type === 'node'
