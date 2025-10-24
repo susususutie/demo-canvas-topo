@@ -3,7 +3,7 @@ import flowToString from './flowToString'
 import computeFlowLayout from './computeFlowLayout'
 import renderHtmlStr from './renderHtmlStr'
 import computeEdgeLayout from './computeEdgeLayout'
-import renderEdgeHtmlStr from './renderEdgeHtmlStr'
+import renderEdgeCanvas from './renderEdgeCanvas'
 
 function main() {
   const mockFlow = createMockFlow(
@@ -49,8 +49,19 @@ function main() {
   console.log(edgeLayout)
 
   const htmlStr = renderHtmlStr(flowLayout)
-  const edgeHtmlStr = renderEdgeHtmlStr(edgeLayout, { width: flowLayout.width, height: flowLayout.height })
-  document.getElementById('root')!.innerHTML = `<div style="position:relative;">${htmlStr} ${edgeHtmlStr}</div>`
+  const edgeHtmlStr = ''// renderEdgeHtmlStr(edgeLayout, { width: flowLayout.width, height: flowLayout.height })
+
+  document.getElementById('root')!.innerHTML =
+    `<div style="position:relative;">${htmlStr} ${edgeHtmlStr} <div style="position:absolute;top:0;left:0;width:${flowLayout.width}px;height:${flowLayout.height}px;pointer-events:none;" class="canvas"></div></div>`
+
+  const canvasWrapper = document.querySelector('.canvas')!
+  const canvas = document.createElement('canvas')
+  canvas.width = flowLayout.width
+  canvas.height = flowLayout.height
+  const context = canvas.getContext('2d')!
+  canvasWrapper.appendChild(canvas)
+
+  renderEdgeCanvas(context, edgeLayout)
 }
 
 main()
