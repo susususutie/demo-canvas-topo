@@ -17,12 +17,12 @@ function createFlowNode(cfg?: string | Partial<FlowNode>): FlowNode {
     type: 'node',
     id: config.id,
     shape,
-    width: createSize(),
-    height: createSize(),
-    marginTop: createMargin(),
-    marginRight: createMargin(),
-    marginBottom: createMargin(),
-    marginLeft: createMargin(),
+    width: [72, 132][Math.random() > 0.5 ? 0 : 1],
+    height: 72,
+    marginTop: 48,
+    marginRight: 200,
+    marginBottom: 48,
+    marginLeft: 200,
     ...config,
   }
 }
