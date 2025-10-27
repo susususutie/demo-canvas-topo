@@ -42,13 +42,26 @@ import { Flow } from './type'
   start -    - middle -         - end
           a2            b3
  */
-function flowToString(flow: Flow, align?: 'left' | 'right' | 'justify'): string {
+export default function flowToString(
+  flow: Flow,
+  config?: {
+    align?: 'left' | 'right' | 'justify'
+    debug?: boolean
+    // 是否显示连线上的按钮
+    showButton?: boolean
+  }
+): string {
+  const { align = 'left', debug = false, showButton = false } = config ?? {}
+
+  // 节点连接符，showButton为true时，显示按钮，否则显示连线
+  const joinSymbol = showButton ? ' -+-> ' : ' -> '
+
   if (!flow || flow.length === 0) return ''
 
   // 1. 分析结构，找出所有RenderGroup并计算最大行数
   const cFlowElements = flow.filter(node => Array.isArray(node))
   if (cFlowElements.length === 0) {
-    return flow.join(' - ')
+    return flow.join(joinSymbol)
   }
 
   // 计算最大SFlow行数
@@ -75,7 +88,7 @@ function flowToString(flow: Flow, align?: 'left' | 'right' | 'justify'): string 
     } else if (Array.isArray(element)) {
       // 计算CFlow中所有SFlow的最大宽度
       element.forEach(row => {
-        const lineContent = row.join(' - ')
+        const lineContent = row.join(joinSymbol)
         maxWidth = Math.max(maxWidth, lineContent.length)
       })
     }
@@ -103,9 +116,9 @@ function flowToString(flow: Flow, align?: 'left' | 'right' | 'justify'): string 
       if (!isLast) {
         for (let row = 0; row < displayRows; row++) {
           if (row === middleRowIndex) {
-            rows[row].push(1, '-', 1)
+            rows[row].push(joinSymbol)
           } else {
-            rows[row].push(3)
+            rows[row].push(joinSymbol.length)
           }
         }
       }
@@ -134,14 +147,14 @@ function flowToString(flow: Flow, align?: 'left' | 'right' | 'justify'): string 
         }
         const sFlow = element[sFlowIndex]
         sFlowIndex += 1
-        const lineContent = sFlow.join(' - ')
+        const lineContent = sFlow.join(joinSymbol)
 
         // 根据对齐方式计算最终内容
         let finalContent = lineContent
         if (align === 'right') {
           finalContent = lineContent.padStart(elementWidth)
-        } else if (align === 'justify' && lineContent.includes(' - ')) {
-          finalContent = justifyLine(lineContent, elementWidth)
+        } else if (align === 'justify' && lineContent.includes(joinSymbol)) {
+          finalContent = justifyLine(lineContent, elementWidth, joinSymbol)
         } else {
           // 左对齐，默认
           finalContent = lineContent.padEnd(elementWidth)
@@ -154,9 +167,9 @@ function flowToString(flow: Flow, align?: 'left' | 'right' | 'justify'): string 
       if (!isLast) {
         for (let row = 0; row < displayRows; row++) {
           if (row === middleRowIndex) {
-            rows[row].push(1, '-', 1)
+            rows[row].push(joinSymbol)
           } else {
-            rows[row].push(3)
+            rows[row].push(joinSymbol.length)
           }
         }
       }
@@ -180,15 +193,15 @@ function flowToString(flow: Flow, align?: 'left' | 'right' | 'justify'): string 
   return resultLines.join('\n')
 }
 
-function justifyLine(line: string, targetWidth: number): string {
-  const parts = line.split(' - ')
+function justifyLine(line: string, targetWidth: number, joinSymbol: string): string {
+  const parts = line.split(joinSymbol)
   if (parts.length <= 1) return line
 
   // 计算总字符长度（不包括连接符）
   const totalChars = parts.reduce((sum, part) => sum + part.length, 0)
 
   // 计算需要分配的总空格数
-  const totalSpaces = targetWidth - totalChars - (parts.length - 1) * 3 // 每个 " - " 占3个字符
+  const totalSpaces = targetWidth - totalChars - (parts.length - 1) * joinSymbol.length
 
   if (totalSpaces <= 0) {
     return line
@@ -203,14 +216,12 @@ function justifyLine(line: string, targetWidth: number): string {
     const extraSpace = i <= extraSpaces ? 1 : 0
     const totalGapSpaces = baseSpaces + extraSpace
 
-    // 在 " - " 前后分配额外空格
+    // 在 joinSymbol 前后分配额外空格
     const spacesBefore = Math.floor(totalGapSpaces / 2)
     const spacesAfter = totalGapSpaces - spacesBefore
 
-    result += ' '.repeat(spacesBefore) + ' - ' + ' '.repeat(spacesAfter) + parts[i]
+    result += ' '.repeat(spacesBefore) + joinSymbol + ' '.repeat(spacesAfter) + parts[i]
   }
 
   return result
 }
-
-export default flowToString
