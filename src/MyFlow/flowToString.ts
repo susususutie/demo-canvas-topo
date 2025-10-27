@@ -1,4 +1,4 @@
-import { CFlow, Flow, isCFlow, isFlowNode } from './type'
+import { Flow } from './type'
 
 /**
  * 
@@ -42,18 +42,17 @@ import { CFlow, Flow, isCFlow, isFlowNode } from './type'
   start -    - middle -         - end
           a2            b3
  */
-function flowToString(flow: Flow): string {
+function flowToString(flow: Flow, align?: 'left' | 'right' | 'justify'): string {
   if (!flow || flow.length === 0) return ''
 
-  // 1. 分析结构，找出所有CFlow并计算最大行数
-  const cFlowElements = flow.filter(isCFlow) as CFlow[]
+  // 1. 分析结构，找出所有RenderGroup并计算最大行数
+  const cFlowElements = flow.filter(node => Array.isArray(node))
   if (cFlowElements.length === 0) {
-    // 没有CFlow，直接连接节点
-    return flow.map(el => (isFlowNode(el) ? el.id : String(el))).join(' - ')
+    return flow.join(' - ')
   }
 
   // 计算最大SFlow行数
-  const maxSFlowRows = Math.max(...cFlowElements.map(c => c.sFlows.length))
+  const maxSFlowRows = Math.max(...cFlowElements.map(c => c.length))
 
   // 2. 计算显示行数（确保为奇数以便垂直居中）
   const displayRows = maxSFlowRows % 2 === 1 ? maxSFlowRows : maxSFlowRows + 1
@@ -71,12 +70,12 @@ function flowToString(flow: Flow): string {
     const element = flow[i]
     let maxWidth = 0
 
-    if (isFlowNode(element)) {
-      maxWidth = element.id.length
-    } else if (isCFlow(element)) {
+    if (typeof element === 'string') {
+      maxWidth = element.length
+    } else if (Array.isArray(element)) {
       // 计算CFlow中所有SFlow的最大宽度
-      element.sFlows.forEach(sFlow => {
-        const lineContent = sFlow.nodes.map(node => node.id).join(' - ')
+      element.forEach(row => {
+        const lineContent = row.join(' - ')
         maxWidth = Math.max(maxWidth, lineContent.length)
       })
     }
@@ -90,11 +89,11 @@ function flowToString(flow: Flow): string {
     const elementWidth = elementWidths[i]
     const isLast = i === flow.length - 1
 
-    if (isFlowNode(element)) {
+    if (typeof element === 'string') {
       // 单节点：填充中间行，并给其余行增加相同宽度的空格
       for (let row = 0; row < displayRows; row++) {
         if (row === middleRowIndex) {
-          rows[row].push(element.id)
+          rows[row].push(element)
         } else {
           rows[row].push(elementWidth)
         }
@@ -113,11 +112,11 @@ function flowToString(flow: Flow): string {
 
       continue
     }
-    if (isCFlow(element)) {
+    if (Array.isArray(element)) {
       // CFlow：填充对应行，并给其他行增加相同宽度的空格
-      const sFlowRows = element.sFlows.length
+      const sFlowRows = element.length
       const startRow = middleRowIndex - Math.floor(sFlowRows / 2)
-      const sFlowIndexList = element.sFlows.map((_, sFlowIndex) => {
+      const sFlowIndexList = element.map((_, sFlowIndex) => {
         let targetRow = startRow + sFlowIndex
         if (sFlowRows % 2 === 0 && targetRow >= middleRowIndex) {
           targetRow += 1
@@ -133,15 +132,15 @@ function flowToString(flow: Flow): string {
           rows[rowIndex].push(elementWidth)
           continue
         }
-        const sFlow = element.sFlows[sFlowIndex]
+        const sFlow = element[sFlowIndex]
         sFlowIndex += 1
-        const lineContent = sFlow.nodes.map(node => node.id).join(' - ')
+        const lineContent = sFlow.join(' - ')
 
         // 根据对齐方式计算最终内容
         let finalContent = lineContent
-        if (element.align === 'right') {
+        if (align === 'right') {
           finalContent = lineContent.padStart(elementWidth)
-        } else if (element.align === 'justify' && lineContent.includes(' - ')) {
+        } else if (align === 'justify' && lineContent.includes(' - ')) {
           finalContent = justifyLine(lineContent, elementWidth)
         } else {
           // 左对齐，默认

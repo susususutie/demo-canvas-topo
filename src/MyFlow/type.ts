@@ -1,47 +1,21 @@
 /**
- * 单个节点，有宽高，有类型，有唯一id
- * margin 为节点布局时的外间距，类似css的margin，可以合并，但不能为负数
+ * 整体流程图，由单个节点id或节点组(string[][])串联而成，暂不支持节点组后紧跟一个节点组的情况
  */
-export type FlowNode = {
-  id: string
-  type: 'node'
-  shape: 'type1' | 'type2' | 'type3'
-  width: number
-  height: number
-  marginTop: number
-  marginRight: number
-  marginBottom: number
-  marginLeft: number
-}
+export type Flow = (string | string[][])[]
 
-export type FlowNodeLayout = FlowNode & {
-  left: number
-  top: number
+export type Diagram = {
+  nodes: (RenderNode | RenderGroup)[]
+  edges: RenderEdge[]
+  width: number // 内容总宽
+  height: number // 内容总高
+  groupAlign: 'left' | 'right' | 'justify'
+  // features:
+  // direction: 'vertical' | 'horizontal'
 }
 
 /**
- * 简单流程图，由不同类型的单个节点垂直居中串连而成，自身宽度不能小于节点总宽度，自身高度不能小于节点最大高度
- */
-export type SFlow = {
-  type: 'sFlow'
-  nodes: FlowNode[]
-  width: number
-  height: number
-  marginTop: number
-  marginRight: number
-  marginBottom: number
-  marginLeft: number
-}
-
-export type SFlowLayout = Omit<SFlow, 'nodes'> & {
-  left: number
-  top: number
-  nodes: FlowNodeLayout[]
-}
-
-/**
- * 多条简单流程图并联而成，自身宽度不能小于 sFlow 的最大宽度，自身高度不能小于 sFlow 的总高度
- * SFlow 必须大于等于2条
+ * 多条 RenderRow 并联而成，自身宽度不能小于 RenderRow 的最大宽度，自身高度不能小于 RenderRow 的总高度
+ * RenderRow 必须大于等于2条
  * 对齐方式示例(用不同数量字符表示节点宽度)：
  * - left: 左对齐
  *  aa - b - c
@@ -53,87 +27,88 @@ export type SFlowLayout = Omit<SFlow, 'nodes'> & {
  *  aa - b - c
  *  d  -  eeee
  */
-export type CFlow = {
-  type: 'cFlow'
-  align: 'left' | 'right' | 'justify'
-  sFlows: SFlow[]
+export type RenderGroup = {
+  type: 'group'
   width: number
   height: number
   marginTop: number
   marginRight: number
   marginBottom: number
   marginLeft: number
-}
-
-export type CFlowLayout = Omit<CFlow, 'sFlows'> & {
   left: number
   top: number
-  sFlows: SFlowLayout[]
+  rows: RenderRow[]
 }
 
 /**
- * 整体流程图，由单个节点或 CFlow 串联而成，暂不支持 CFlow 后紧跟一个 CFlow 的情况
+ * 简单流程图，由不同类型的单个节点垂直居中串连而成，自身宽度不能小于节点总宽度，自身高度不能小于节点最大高度
  */
-export type Flow = (FlowNode | CFlow)[]
-
-export type FlowLayout = {
-  nodes: (FlowNodeLayout | CFlowLayout)[]
+export type RenderRow = {
+  type: 'row'
   width: number
   height: number
+  marginTop: number
+  marginRight: number
+  marginBottom: number
+  marginLeft: number
+  left: number
+  top: number
+  nodes: RenderNode[]
 }
 
-export type Edge11 = {
+/**
+ * 单个节点，有宽高，有类型，有唯一id
+ * margin 为节点布局时的外间距，类似css的margin，可以合并，但不能为负数
+ */
+export type RenderNode = {
+  id: string
+  type: 'node'
+  shape: 'type1' | 'type2' | 'type3'
+  width: number
+  height: number
+  marginTop: number
+  marginRight: number
+  marginBottom: number
+  marginLeft: number
+  left: number
+  top: number
+}
+
+export type RenderEdge = RenderEdge11 | RenderEdge1N | RenderEdgeN1
+
+export type RenderEdge11 = {
   type: '1-1'
   id: string
   source: { id: string; x: number; y: number }
   target: { id: string; x: number; y: number }
 }
-export type Edge1N = {
+
+export type RenderEdge1N = {
   type: '1-n'
   id: string
   source: { id: string; x: number; y: number }
   targets: { id: string; x: number; y: number }[]
 }
-export type EdgeN1 = {
+
+export type RenderEdgeN1 = {
   type: 'n-1'
   id: string
   sources: { id: string; x: number; y: number }[]
   target: { id: string; x: number; y: number }
 }
-export type EdgeLayout = (Edge11 | Edge1N | EdgeN1)[]
 
-export const isFlowNode = (value: unknown): value is FlowNode => {
-  return value !== null && typeof value === 'object' && (value as FlowNode).type === 'node'
+export const isRenderNode = (value: unknown): value is RenderNode => {
+  return value !== null && typeof value === 'object' && (value as RenderNode).type === 'node'
 }
 
-export const isFlowNodeLayout = (value: unknown): value is FlowNodeLayout => {
-  return isFlowNode(value) && 'left' in value && 'top' in value
+export const isRenderRow = (value: unknown): value is RenderRow => {
+  return value !== null && typeof value === 'object' && (value as RenderRow).type === 'row'
 }
 
-export const isSFlow = (value: unknown): value is SFlow => {
-  return value !== null && typeof value === 'object' && (value as SFlow).type === 'sFlow'
+export const isRenderGroup = (value: unknown): value is RenderGroup => {
+  return value !== null && typeof value === 'object' && (value as RenderGroup).type === 'group'
 }
 
-export const isSFlowLayout = (value: unknown): value is SFlowLayout => {
-  return isSFlow(value) && 'left' in value && 'top' in value
-}
-
-export const isCFlow = (value: unknown): value is CFlow => {
-  return value !== null && typeof value === 'object' && (value as CFlow).type === 'cFlow'
-}
-
-export const isCFlowLayout = (value: unknown): value is CFlowLayout => {
-  return isCFlow(value) && 'left' in value && 'top' in value
-}
-
-export const isEdge11 = (value: unknown): value is Edge11 => {
-  return value !== null && typeof value === 'object' && (value as Edge11).type === '1-1'
-}
-
-export const isEdge1N = (value: unknown): value is Edge1N => {
-  return value !== null && typeof value === 'object' && (value as Edge1N).type === '1-n'
-}
-
-export const isEdgeN1 = (value: unknown): value is EdgeN1 => {
-  return value !== null && typeof value === 'object' && (value as EdgeN1).type === 'n-1'
+export const isRenderEdge = (value: unknown): value is RenderEdge => {
+  return value !== null && typeof value === 'object' && (['1-1', '1-n', 'n-1'] as const).includes((value as RenderEdge).type)
 }

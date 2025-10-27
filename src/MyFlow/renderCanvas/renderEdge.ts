@@ -1,15 +1,17 @@
-import { EdgeLayout, isEdge11, isEdge1N, isEdgeN1 } from './type'
+import { RenderEdge } from '../type'
 
-export default function renderEdgeCanvas(context: CanvasRenderingContext2D, edges: EdgeLayout): void {
+export default function renderEdgeCanvas(context: CanvasRenderingContext2D, edges: RenderEdge[]): void {
   edges.forEach(edge => {
-    if (isEdge11(edge)) {
-      drawLine(context, edge.source, edge.target)
-    }
-    if (isEdge1N(edge)) {
-      drawLineOne2Multi(context, edge.source, edge.targets)
-    }
-    if (isEdgeN1(edge)) {
-      drawLineMulti2One(context, edge.sources, edge.target)
+    switch (edge.type) {
+      case '1-1':
+        drawLine(context, edge.source, edge.target)
+        break
+      case '1-n':
+        drawLineOne2Multi(context, edge.source, edge.targets)
+        break
+      case 'n-1':
+        drawLineMulti2One(context, edge.sources, edge.target)
+        break
     }
   })
 }
