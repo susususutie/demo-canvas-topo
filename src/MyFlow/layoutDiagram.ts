@@ -3,7 +3,7 @@ import {
   isRenderGroup,
   isRenderNode,
   RenderEdge,
-  RenderEdge11,
+  RenderEdgeType,
   RenderGroup,
   RenderNode,
   RenderRow,
@@ -25,19 +25,19 @@ function computeEdges(nodes: (RenderNode | RenderGroup)[]): RenderEdge[] {
 
     if (isRenderNode(item) && isRenderNode(nextItem)) {
       edges.push({
-        type: '1-1',
+        type: RenderEdgeType.ONE_ONE,
         id: `${item.id}-${nextItem.id}`,
-        source: { id: item.id, ...getNodeRightConnectPoint(item) },
-        target: { id: item.id, ...getNodeLeftConnectPoint(nextItem) },
+        sources: [{ id: item.id, ...getNodeRightConnectPoint(item) }],
+        targets: [{ id: item.id, ...getNodeLeftConnectPoint(nextItem) }],
       })
     }
 
     if (isRenderNode(item) && isRenderGroup(nextItem)) {
       const targetIds = nextItem.rows.map(row => row.nodes[0].id)
       edges.push({
-        type: '1-n',
+        type: RenderEdgeType.ONE_N,
         id: `${item.id}-${targetIds.join(',')}`,
-        source: { id: item.id, ...getNodeRightConnectPoint(item) },
+        sources: [{ id: item.id, ...getNodeRightConnectPoint(item) }],
         targets: nextItem.rows.map(row => {
           const rowFirstNode = row.nodes[0]
           const target = { id: rowFirstNode.id, ...getNodeLeftConnectPoint(rowFirstNode) }
@@ -51,16 +51,16 @@ function computeEdges(nodes: (RenderNode | RenderGroup)[]): RenderEdge[] {
         row.nodes.forEach((node, idx, arr) => {
           if (idx !== 0) {
             const prevNode = arr[idx - 1]
-            const edge: RenderEdge11 = {
-              type: '1-1',
+            const edge = {
+              type: RenderEdgeType.ONE_ONE,
               id: `${prevNode.id}-${node.id}`,
-              source: { id: prevNode.id, ...getNodeRightConnectPoint(prevNode) },
-              target: { id: prevNode.id, ...getNodeLeftConnectPoint(node) },
+              sources: [{ id: prevNode.id, ...getNodeRightConnectPoint(prevNode) }],
+              targets: [{ id: prevNode.id, ...getNodeLeftConnectPoint(node) }],
             }
-            edge.source.x += nextItem.left + row.left
-            edge.source.y += nextItem.top + row.top
-            edge.target.x += nextItem.left + row.left
-            edge.target.y += nextItem.top + row.top
+            edge.sources[0].x += nextItem.left + row.left
+            edge.sources[0].y += nextItem.top + row.top
+            edge.targets[0].x += nextItem.left + row.left
+            edge.targets[0].y += nextItem.top + row.top
             edges.push(edge)
           }
         })
@@ -70,7 +70,7 @@ function computeEdges(nodes: (RenderNode | RenderGroup)[]): RenderEdge[] {
     if (isRenderGroup(item) && isRenderNode(nextItem)) {
       const sourceIds = item.rows.map(row => row.nodes[row.nodes.length - 1].id)
       edges.push({
-        type: 'n-1',
+        type: RenderEdgeType.N_ONE,
         id: `${sourceIds.join(',')}-${nextItem.id}`,
         sources: item.rows.map(row => {
           const rowFirstNode = row.nodes[row.nodes.length - 1]
@@ -79,7 +79,7 @@ function computeEdges(nodes: (RenderNode | RenderGroup)[]): RenderEdge[] {
           target.y += item.top + row.top
           return target
         }),
-        target: { id: nextItem.id, ...getNodeLeftConnectPoint(nextItem) },
+        targets: [{ id: nextItem.id, ...getNodeLeftConnectPoint(nextItem) }],
       })
     }
   }

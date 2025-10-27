@@ -1,4 +1,4 @@
-import { Diagram, isRenderGroup, isRenderNode, RenderEdge } from '../type'
+import { Diagram, isRenderGroup, isRenderNode, RenderEdge, RenderEdgeType } from '../type'
 
 function drawNode(node: { id: string; width: number; height: number; top: number; left: number }) {
   const position = `width:${node.width}px;height:${node.height}px;left:${node.left}px;top:${node.top}px;`
@@ -69,14 +69,14 @@ function renderEdgeHtmlStr(edges: RenderEdge[], flowSize: { width: number; heigh
   <div style="position:absolute;top:0;left:0;width:${flowSize.width}px;height:${flowSize.height}px;pointer-events:none;">
     ${edges
       .map(edge => {
-        if (edge.type === '1-1') {
-          return drawLine(edge.source, edge.target)
+        if (edge.type === RenderEdgeType.ONE_ONE) {
+          return drawLine(edge.sources[0], edge.targets[0])
         }
-        if (edge.type === '1-n') {
-          return edge.targets.map(target => drawLine(edge.source, target)).join('')
+        if (edge.type === RenderEdgeType.ONE_N) {
+          return edge.targets.map(target => drawLine(edge.sources[0], target)).join('')
         }
-        if (edge.type === 'n-1') {
-          return edge.sources.map(source => drawLine(source, edge.target)).join('')
+        if (edge.type === RenderEdgeType.N_ONE) {
+          return edge.sources.map(source => drawLine(source, edge.targets[0])).join('')
         }
       })
       .join('')}

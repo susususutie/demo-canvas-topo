@@ -1,16 +1,16 @@
-import { RenderEdge } from '../type'
+import { RenderEdge, RenderEdgeType } from '../type'
 
 export default function renderEdgeCanvas(context: CanvasRenderingContext2D, edges: RenderEdge[]): void {
   edges.forEach(edge => {
     switch (edge.type) {
-      case '1-1':
-        drawLine(context, edge.source, edge.target)
+      case RenderEdgeType.ONE_ONE:
+        drawLine(context, edge.sources[0], edge.targets[0])
         break
-      case '1-n':
-        drawLineOne2Multi(context, edge.source, edge.targets)
+      case RenderEdgeType.ONE_N:
+        drawLineOne2Multi(context, edge.sources[0], edge.targets)
         break
-      case 'n-1':
-        drawLineMulti2One(context, edge.sources, edge.target)
+      case RenderEdgeType.N_ONE:
+        drawLineMulti2One(context, edge.sources, edge.targets[0])
         break
     }
   })

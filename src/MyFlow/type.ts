@@ -112,27 +112,17 @@ export type RenderNodeRect = RenderNodeBase & {
   bottomTextFontFamily?: string
 }
 
-export type RenderEdge = RenderEdge11 | RenderEdge1N | RenderEdgeN1
-
-export type RenderEdge11 = {
-  type: '1-1'
+export type RenderEdge = {
   id: string
-  source: { id: string; x: number; y: number }
-  target: { id: string; x: number; y: number }
-}
-
-export type RenderEdge1N = {
-  type: '1-n'
-  id: string
-  source: { id: string; x: number; y: number }
+  type: RenderEdgeType
+  sources: { id: string; x: number; y: number }[]
   targets: { id: string; x: number; y: number }[]
 }
 
-export type RenderEdgeN1 = {
-  type: 'n-1'
-  id: string
-  sources: { id: string; x: number; y: number }[]
-  target: { id: string; x: number; y: number }
+export const enum RenderEdgeType {
+  ONE_ONE = '1-1',
+  ONE_N = '1-n',
+  N_ONE = 'n-1',
 }
 
 export const isRenderNode = (value: unknown): value is RenderNode => {
