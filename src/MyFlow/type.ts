@@ -27,16 +27,8 @@ export type Diagram = {
  *  aa - b - c
  *  d  -  eeee
  */
-export type RenderGroup = {
+export type RenderGroup = RenderNodeBase & {
   type: 'group'
-  width: number
-  height: number
-  marginTop: number
-  marginRight: number
-  marginBottom: number
-  marginLeft: number
-  left: number
-  top: number
   rows: RenderRow[]
 }
 
@@ -62,9 +54,8 @@ export type RenderRow = {
  */
 export type RenderNode = RenderNodeCircle | RenderNodeRect
 
-export type RenderNodeCircle = {
+type RenderNodeBase = {
   id: string
-  type: 'node-circle'
   width: number
   height: number
   marginTop: number
@@ -73,8 +64,12 @@ export type RenderNodeCircle = {
   marginLeft: number
   left: number
   top: number
+}
+
+export type RenderNodeCircle = RenderNodeBase & {
+  type: 'node-circle'
   // 标签文本
-  label?: string
+  label: string
   labelColor?: string
   labelFontSize?: number
   labelFontFamily?: string
@@ -86,20 +81,11 @@ export type RenderNodeCircle = {
   borderWidth?: number
 }
 
-export type RenderNodeRect = {
-  id: string
+export type RenderNodeRect = RenderNodeBase & {
   type: 'node-rect'
-  width: number
-  height: number
-  marginTop: number
-  marginRight: number
-  marginBottom: number
-  marginLeft: number
-  left: number
-  top: number
   // 标签文本
-  label?: string
-  labelHeight: number
+  label: string
+  labelHeight?: number
   labelColor?: string
   labelBgColor?: string
   labelFontSize?: number
@@ -110,10 +96,10 @@ export type RenderNodeRect = {
   borderRadius?: number
   // 居中图片
   image: string
-  imageWidth: number
-  imageHeight: number
+  imageWidth?: number
+  imageHeight?: number
   // 底部文本
-  bottomText?: string
+  bottomText: string
   // 底部文本与节点包围框的间距
   bottomTextMarginTop?: number
   // 底部文本高度
