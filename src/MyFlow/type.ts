@@ -112,11 +112,38 @@ export type RenderNodeRect = RenderNodeBase & {
   bottomTextFontFamily?: string
 }
 
+export const enum EdgeArrowType {
+  BLOCK = 'block',
+  CIRCLE = 'circle',
+}
+
+export type EdgeLinkStyle = {
+  // 线
+  color?: string
+  lineWidth?: number
+  // 按钮
+  showButton?: boolean
+  buttonSize?: number | [number, number]
+  // 箭头
+  showArrow?: boolean
+  arrowType?: EdgeArrowType
+  arrowSize?: number | [number, number]
+  arrowColor?: string
+}
+export type EdgeLinkPoint = {
+  sourceX: number
+  sourceY: number
+  targetX: number
+  targetY: number
+}
+export type EdgeLink = { source: string; target: string } & EdgeLinkPoint & EdgeLinkStyle
 export type RenderEdge = {
   id: string
   type: RenderEdgeType
-  sources: { id: string; x: number; y: number }[]
-  targets: { id: string; x: number; y: number }[]
+  // edge 中可能有多条线，每条线有起止点，起止点有id，x，y坐标
+  // 起止点可以有多个，也可以只有一个，不同类型的 edge 有不同的起止点数量，比如 ONE_ONE 类型有一个起点和一个终点，ONE_N 类型有一个起点和多个终点，N_ONE 类型有多个起点和一个终点
+  // 不同起止点的连线有不同的连线样式，比如颜色，线宽，是否显示箭头，箭头大小，箭头颜色
+  links: EdgeLink[]
 }
 
 export const enum RenderEdgeType {
@@ -142,7 +169,5 @@ export const isRenderGroup = (value: unknown): value is RenderGroup => {
 }
 
 export const isRenderEdge = (value: unknown): value is RenderEdge => {
-  return (
-    value !== null && typeof value === 'object' && (['1-1', '1-n', 'n-1'] as const).includes((value as RenderEdge).type)
-  )
+  return value !== null && typeof value === 'object' && ['1-1', '1-n', 'n-1'].includes((value as RenderEdge).type)
 }

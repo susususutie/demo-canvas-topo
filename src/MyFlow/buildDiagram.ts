@@ -1,6 +1,7 @@
 import { RenderGroup, RenderNode, Flow, Diagram, RenderRow, RenderNodeBase } from './type'
 import layoutDiagram from './layoutDiagram'
 import bizToRenderNode from './bizToRenderNode'
+import bizRenderEdge from './bizRenderEdge'
 
 /**
  * 根据流程图和业务数据构建 Diagram 对象
@@ -38,4 +39,28 @@ export default function buildDiagram(
 
   const diagram = layoutDiagram(nodes, groupAlign)
   return diagram
+  // 根据业务数据构建 RenderEdge 对象样式，不变动 RenderEdge 的定位
+  // const edges = diagram.edges.map(edge => {
+  //   const edgeWithStyle = bizRenderEdge(edge, data)
+  //   return {
+  //     ...edge,
+  //     sources: edge.sources.map((source, index) => {
+  //       return {
+  //         ...edgeWithStyle.sources[index],
+  //         id: source.id,
+  //         x: source.x,
+  //         y: source.y,
+  //       }
+  //     }),
+  //     targets: edge.targets.map((target, index) => {
+  //       return {
+  //         ...edgeWithStyle.targets[index],
+  //         id: target.id,
+  //         x: target.x,
+  //         y: target.y,
+  //       }
+  //     }),
+  //   }
+  // })
+  // return { ...diagram, edges }
 }
