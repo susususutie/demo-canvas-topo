@@ -54,7 +54,7 @@ export type RenderRow = {
  */
 export type RenderNode = RenderNodeCircle | RenderNodeRect
 
-type RenderNodeBase = {
+export type RenderNodeBase = {
   id: string
   width: number
   height: number

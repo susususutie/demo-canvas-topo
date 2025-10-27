@@ -1,4 +1,4 @@
-import { RenderGroup, RenderNode, Flow, Diagram, RenderRow } from './type'
+import { RenderGroup, RenderNode, Flow, Diagram, RenderRow, RenderNodeBase } from './type'
 import layoutDiagram from './layoutDiagram'
 import bizToRenderNode from './bizToRenderNode'
 
@@ -11,37 +11,25 @@ export default function buildDiagram(
   groupAlign: 'left' | 'right' | 'justify' = 'left'
 ): Diagram {
   const nodes: (RenderNode | RenderGroup)[] = []
-
+  const initLayout: RenderNodeBase = {
+    id: '',
+    width: 0,
+    height: 0,
+    marginTop: 0,
+    marginRight: 0,
+    marginBottom: 0,
+    marginLeft: 0,
+    left: 0,
+    top: 0,
+  }
   for (let i = 0; i < flow.length; i++) {
     const item = flow[i]
     if (Array.isArray(item)) {
       const rows: RenderRow[] = item.map(row => {
         const renderNodes = row.map(node => bizToRenderNode(node, data))
-        return {
-          type: 'row',
-          nodes: renderNodes,
-          width: 0,
-          height: 0,
-          marginTop: 0,
-          marginRight: 0,
-          marginBottom: 0,
-          marginLeft: 0,
-          left: 0,
-          top: 0,
-        }
+        return { ...initLayout, type: 'row', nodes: renderNodes }
       })
-      nodes.push({
-        type: 'group',
-        rows,
-        width: 0,
-        height: 0,
-        marginTop: 0,
-        marginRight: 0,
-        marginBottom: 0,
-        marginLeft: 0,
-        left: 0,
-        top: 0,
-      })
+      nodes.push({ ...initLayout, id: `group_${i}`, type: 'group', rows })
     } else {
       const node = bizToRenderNode(item, data)
       nodes.push(node)

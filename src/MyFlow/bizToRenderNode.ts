@@ -1,4 +1,4 @@
-import { RenderNode } from './type'
+import { RenderNode, RenderNodeBase } from './type'
 import imgVeeamBlue from '../assets/veeam_blue.png'
 
 /**
@@ -7,7 +7,10 @@ import imgVeeamBlue from '../assets/veeam_blue.png'
 export default function bizToRenderNode(id: string, data: any): RenderNode {
   const nodeData = data?.nodes?.find((node: any) => node.nodeid === id)
 
-  const margin = {
+  const renderNodeBase: RenderNodeBase = {
+    id: '',
+    width: 0,
+    height: 0,
     left: 0,
     top: 0,
     marginTop: 48,
@@ -19,11 +22,11 @@ export default function bizToRenderNode(id: string, data: any): RenderNode {
   if (nodeData?.type === 'v_start' || nodeData?.type === 'v_end') {
     const label = nodeData?.type === 'v_start' ? '开始' : '结束'
     return {
+      ...renderNodeBase,
       id,
       type: 'node-circle',
       width: 48,
       height: 48,
-      ...margin,
       //
       label,
       labelColor: '#49b9ad',
@@ -37,11 +40,11 @@ export default function bizToRenderNode(id: string, data: any): RenderNode {
   }
 
   return {
+    ...renderNodeBase,
     id,
     type: 'node-rect',
     width: 72,
     height: 72,
-    ...margin,
     //
     backgroundColor: '#e5f1ff',
     borderRadius: 4,
