@@ -60,10 +60,11 @@ export type RenderRow = {
  * 单个节点，有宽高，有类型，有唯一id
  * margin 为节点布局时的外间距，类似css的margin，可以合并，但不能为负数
  */
-export type RenderNode = {
+export type RenderNode = RenderNodeCircle | RenderNodeRect
+
+export type RenderNodeCircle = {
   id: string
-  type: 'node'
-  shape: 'type1' | 'type2' | 'type3'
+  type: 'node-circle'
   width: number
   height: number
   marginTop: number
@@ -72,6 +73,57 @@ export type RenderNode = {
   marginLeft: number
   left: number
   top: number
+  // 标签文本
+  label?: string
+  labelColor?: string
+  labelFontSize?: number
+  labelFontFamily?: string
+  // 节点包围框的背景色
+  backgroundColor?: string
+  // 节点包围框的边框色
+  borderColor?: string
+  // 节点包围框的边框宽度
+  borderWidth?: number
+}
+
+export type RenderNodeRect = {
+  id: string
+  type: 'node-rect'
+  width: number
+  height: number
+  marginTop: number
+  marginRight: number
+  marginBottom: number
+  marginLeft: number
+  left: number
+  top: number
+  // 标签文本
+  label?: string
+  labelHeight: number
+  labelColor?: string
+  labelBgColor?: string
+  labelFontSize?: number
+  labelFontFamily?: string
+  // 节点包围框的背景色
+  backgroundColor?: string
+  // 节点包围框的圆角
+  borderRadius?: number
+  // 居中图片
+  image: string
+  imageWidth: number
+  imageHeight: number
+  // 底部文本
+  bottomText?: string
+  // 底部文本与节点包围框的间距
+  bottomTextMarginTop?: number
+  // 底部文本高度
+  bottomTextHeight?: number
+  // 底部文本颜色
+  bottomTextColor?: string
+  // 底部文本字体大小
+  bottomTextFontSize?: number
+  // 底部文本字体
+  bottomTextFontFamily?: string
 }
 
 export type RenderEdge = RenderEdge11 | RenderEdge1N | RenderEdgeN1
@@ -98,7 +150,11 @@ export type RenderEdgeN1 = {
 }
 
 export const isRenderNode = (value: unknown): value is RenderNode => {
-  return value !== null && typeof value === 'object' && (value as RenderNode).type === 'node'
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    (['node-circle', 'node-rect'] as const).includes((value as RenderNode).type)
+  )
 }
 
 export const isRenderRow = (value: unknown): value is RenderRow => {
@@ -110,5 +166,7 @@ export const isRenderGroup = (value: unknown): value is RenderGroup => {
 }
 
 export const isRenderEdge = (value: unknown): value is RenderEdge => {
-  return value !== null && typeof value === 'object' && (['1-1', '1-n', 'n-1'] as const).includes((value as RenderEdge).type)
+  return (
+    value !== null && typeof value === 'object' && (['1-1', '1-n', 'n-1'] as const).includes((value as RenderEdge).type)
+  )
 }

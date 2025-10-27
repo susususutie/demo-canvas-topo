@@ -1,32 +1,67 @@
 import { RenderNode } from './type'
+import imgVeeamBlue from '../assets/veeam_blue.png'
 
 /**
  * 将业务数据转换为渲染节点, 根据节点类型和数据计算节点宽度和高度, 定位会在后续的布局算法中计算
  */
 export default function bizToRenderNode(id: string, data: any): RenderNode {
-  const dataType = data?.nodes?.find((node: any) => node.nodeid === id)?.type
-  let shape: RenderNode['shape']
-  let width = 72
-  let height = 72
-  if (dataType === 'v_start' || dataType === 'v_end') {
-    shape = 'type3'
-    width = 48
-    height = 48
-  } else {
-    shape = 'type1'
-  }
+  const nodeData = data?.nodes?.find((node: any) => node.nodeid === id)
 
-  return {
-    type: 'node',
-    id,
-    shape,
+  const margin = {
     left: 0,
     top: 0,
-    width,
-    height,
     marginTop: 48,
     marginRight: 200,
     marginBottom: 48,
     marginLeft: 200,
+  }
+
+  if (nodeData?.type === 'v_start' || nodeData?.type === 'v_end') {
+    const label = nodeData?.type === 'v_start' ? '开始' : '结束'
+    return {
+      id,
+      type: 'node-circle',
+      width: 48,
+      height: 48,
+      ...margin,
+      //
+      label,
+      labelColor: '#49b9ad',
+      labelFontSize: 14,
+      labelFontFamily: 'PingFang SC',
+      //
+      backgroundColor: '#fff',
+      borderColor: '#f0f1f5',
+      borderWidth: 2,
+    }
+  }
+
+  return {
+    id,
+    type: 'node-rect',
+    width: 72,
+    height: 72,
+    ...margin,
+    //
+    backgroundColor: '#e5f1ff',
+    borderRadius: 4,
+    //
+    label: '连接网络',
+    labelHeight: 20,
+    labelColor: '#fff',
+    labelBgColor: '#49b9ad',
+    labelFontSize: 14,
+    labelFontFamily: 'PingFang SC',
+    //
+    image: nodeData?.image || imgVeeamBlue,
+    imageWidth: 56,
+    imageHeight: 56,
+    //
+    bottomText: nodeData?.name?.repeat(Math.floor(Math.random() * 10) + 1) || '',
+    bottomTextMarginTop: 4,
+    bottomTextColor: '#38415c',
+    bottomTextFontSize: 12,
+    bottomTextFontFamily: 'PingFang SC',
+    bottomTextHeight: 18,
   }
 }
