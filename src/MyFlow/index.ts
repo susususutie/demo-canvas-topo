@@ -2,9 +2,10 @@ import flowToString from './flowToString.ts'
 import buildMockDiagram from './buildMockDiagram.ts'
 import renderCanvas from './renderCanvas/index.ts'
 import renderHtml from './renderHtml/index.ts'
+import renderKonva from './renderKonva/index.ts'
 import { Flow } from './type'
 
-function main(renderType: 'html' | 'canvas') {
+function main(renderType: 'html' | 'canvas' | 'konva') {
   const mockFlow: Flow = [
     'start',
     'second',
@@ -24,18 +25,20 @@ function main(renderType: 'html' | 'canvas') {
   // const diagram = buildDiagram(mockFlow, {})
   console.log(diagram)
 
-  const app = document.getElementById('root')!
+  const app = document.getElementById('root')! as HTMLDivElement
   if (renderType === 'html') {
     const htmlStr = renderHtml(diagram)
     app.innerHTML = htmlStr
-  } else {
+  } else if (renderType === 'canvas') {
     const canvas = document.createElement('canvas')
     canvas.width = diagram.width
     canvas.height = diagram.height
     const context = canvas.getContext('2d')!
     app.appendChild(canvas)
     renderCanvas(context, diagram)
+  } else if (renderType === 'konva') {
+    renderKonva(app, diagram)
   }
 }
 
-main('canvas')
+main('konva')

@@ -51,17 +51,19 @@ async function drawRect(ctx: CanvasRenderingContext2D, node: RenderNodeRect, deb
 
   // image
   if (node.image) {
-    const image = new Image(node.imageWidth, node.imageHeight)
+    const imageWidth = node.imageWidth ?? 56
+    const imageHeight = node.imageHeight ?? 56
+    const image = new Image(imageWidth, imageHeight)
     image.src = node.image
     await new Promise(resolve => {
       image.onload = resolve
     })
     ctx.drawImage(
       image,
-      node.left + (node.width - node.imageWidth) / 2,
-      node.top + (node.height - node.imageHeight) / 2,
-      node.imageWidth,
-      node.imageHeight
+      node.left + (node.width - imageWidth) / 2,
+      node.top + (node.height - imageHeight) / 2,
+      imageWidth,
+      imageHeight
     )
   }
 
@@ -70,7 +72,7 @@ async function drawRect(ctx: CanvasRenderingContext2D, node: RenderNodeRect, deb
     // label 背景
     if (node.labelBgColor) {
       ctx.beginPath()
-      ctx.roundRect(node.left, node.top + node.height - node.labelHeight, node.width, node.labelHeight, [
+      ctx.roundRect(node.left, node.top + node.height - (node.labelHeight ?? 20), node.width, node.labelHeight ?? 20, [
         0,
         0,
         borderRadius,
@@ -87,7 +89,7 @@ async function drawRect(ctx: CanvasRenderingContext2D, node: RenderNodeRect, deb
     ctx.fillStyle = node.labelColor ?? '#333'
     ctx.font = `${node.labelFontSize ?? 14}px ${node.labelFontFamily ?? 'Arial'}`
     const label = truncateText(ctx, node.label.trim(), node.width)
-    ctx.fillText(label, node.left + node.width / 2, node.top + node.height - node.labelHeight / 2)
+    ctx.fillText(label, node.left + node.width / 2, node.top + node.height - (node.labelHeight ?? 20) / 2)
     ctx.closePath()
   }
 
