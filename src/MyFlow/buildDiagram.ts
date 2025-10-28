@@ -38,29 +38,16 @@ export default function buildDiagram(
   }
 
   const diagram = layoutDiagram(nodes, groupAlign)
-  return diagram
   // 根据业务数据构建 RenderEdge 对象样式，不变动 RenderEdge 的定位
-  // const edges = diagram.edges.map(edge => {
-  //   const edgeWithStyle = bizRenderEdge(edge, data)
-  //   return {
-  //     ...edge,
-  //     sources: edge.sources.map((source, index) => {
-  //       return {
-  //         ...edgeWithStyle.sources[index],
-  //         id: source.id,
-  //         x: source.x,
-  //         y: source.y,
-  //       }
-  //     }),
-  //     targets: edge.targets.map((target, index) => {
-  //       return {
-  //         ...edgeWithStyle.targets[index],
-  //         id: target.id,
-  //         x: target.x,
-  //         y: target.y,
-  //       }
-  //     }),
-  //   }
-  // })
-  // return { ...diagram, edges }
+  const edges = diagram.edges.map(edge => {
+    const styledEdge = bizRenderEdge(edge, data)
+    return {
+      ...edge,
+      links: edge.links.map(link => ({
+        ...link,
+        ...styledEdge.links.find(l => l.source === link.source && l.target === link.target),
+      })),
+    }
+  })
+  return { ...diagram, edges }
 }

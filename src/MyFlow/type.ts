@@ -124,6 +124,7 @@ export type EdgeLinkStyle = {
   // 按钮
   showButton?: boolean
   buttonSize?: number | [number, number]
+  buttonColor?: string
   // 箭头
   showArrow?: boolean
   arrowType?: EdgeArrowType
