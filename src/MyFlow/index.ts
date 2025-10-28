@@ -4,7 +4,7 @@ import renderCanvas from './renderCanvas/index.ts'
 import renderHtml from './renderHtml/index.ts'
 import { Flow } from './type'
 
-function main(renderType: string) {
+function main(renderType: 'html' | 'canvas') {
   const mockFlow: Flow = [
     'start',
     'second',
