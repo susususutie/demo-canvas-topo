@@ -31,9 +31,13 @@ function main(renderType: 'html' | 'canvas' | 'konva') {
     app.innerHTML = htmlStr
   } else if (renderType === 'canvas') {
     const canvas = document.createElement('canvas')
-    canvas.width = diagram.width
-    canvas.height = diagram.height
     const context = canvas.getContext('2d')!
+    const dpr = window.devicePixelRatio
+    canvas.width = diagram.width * dpr
+    canvas.height = diagram.height * dpr
+    context.scale(dpr, dpr)
+    canvas.style.width = `${diagram.width}px`
+    canvas.style.height = `${diagram.height}px`
     app.appendChild(canvas)
     renderCanvas(context, diagram)
   } else if (renderType === 'konva') {
@@ -41,4 +45,4 @@ function main(renderType: 'html' | 'canvas' | 'konva') {
   }
 }
 
-main('konva')
+main('canvas')
