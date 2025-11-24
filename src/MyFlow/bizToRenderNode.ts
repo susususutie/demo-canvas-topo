@@ -1,4 +1,4 @@
-import { RenderNode, RenderNodeBase } from './type'
+import { RenderNode, RenderNodeBase, RenderNodeDouble } from './type'
 import imgVeeamBlue from '../assets/veeam_blue.png'
 
 /**
@@ -39,6 +39,40 @@ export default function bizToRenderNode(id: string, data: any): RenderNode {
     }
   }
 
+  if (id.includes('2')) {
+    return {
+      ...renderNodeBase,
+      id,
+      type: 'node-double',
+      width: 132,
+      height: 72,
+      //
+      backgroundColor: '#e5f1ff',
+      borderRadius: 4,
+      //
+      label: '连接网络',
+      labelHeight: 20,
+      labelColor: '#fff',
+      labelBgColor: '#49b9ad',
+      labelFontSize: 14,
+      labelFontFamily: 'PingFang SC',
+      //
+      image: [nodeData?.image || imgVeeamBlue, nodeData?.image || imgVeeamBlue],
+      imageWidth: 48,
+      imageHeight: 48,
+      //
+      bottomText: [
+        nodeData?.name?.repeat(Math.floor(Math.random() * 10) + 1) || '',
+        nodeData?.name?.repeat(Math.floor(Math.random() * 10) + 1) || '',
+      ],
+      bottomTextMarginTop: 4,
+      bottomTextColor: '#38415c',
+      bottomTextFontSize: 12,
+      bottomTextFontFamily: 'PingFang SC',
+      bottomTextHeight: 18,
+    } as RenderNodeDouble
+  }
+
   return {
     ...renderNodeBase,
     id,
@@ -57,8 +91,8 @@ export default function bizToRenderNode(id: string, data: any): RenderNode {
     labelFontFamily: 'PingFang SC',
     //
     image: nodeData?.image || imgVeeamBlue,
-    imageWidth: 56,
-    imageHeight: 56,
+    imageWidth: 48,
+    imageHeight: 48,
     //
     bottomText: nodeData?.name?.repeat(Math.floor(Math.random() * 10) + 1) || '',
     bottomTextMarginTop: 4,

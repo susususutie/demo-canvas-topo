@@ -52,7 +52,7 @@ export type RenderRow = {
  * 单个节点，有宽高，有类型，有唯一id
  * margin 为节点布局时的外间距，类似css的margin，可以合并，但不能为负数
  */
-export type RenderNode = RenderNodeCircle | RenderNodeRect
+export type RenderNode = RenderNodeCircle | RenderNodeRect | RenderNodeDouble
 
 export type RenderNodeBase = {
   id: string
@@ -112,6 +112,37 @@ export type RenderNodeRect = RenderNodeBase & {
   bottomTextFontFamily?: string
 }
 
+export type RenderNodeDouble = RenderNodeBase & {
+  type: 'node-double'
+  // 标签文本
+  label: string
+  labelHeight?: number
+  labelColor?: string
+  labelBgColor?: string
+  labelFontSize?: number
+  labelFontFamily?: string
+  // 节点包围框的背景色
+  backgroundColor?: string
+  // 节点包围框的圆角
+  borderRadius?: number
+  // 居中图片
+  image: [string, string]
+  imageWidth?: number
+  imageHeight?: number
+  // 底部文本
+  bottomText: [string] | [string, string]
+  // 底部文本与节点包围框的间距
+  bottomTextMarginTop?: number
+  // 底部文本高度
+  bottomTextHeight?: number
+  // 底部文本颜色
+  bottomTextColor?: string
+  // 底部文本字体大小
+  bottomTextFontSize?: number
+  // 底部文本字体
+  bottomTextFontFamily?: string
+}
+
 export const enum EdgeArrowType {
   BLOCK = 'block',
   CIRCLE = 'circle',
@@ -157,7 +188,7 @@ export const isRenderNode = (value: unknown): value is RenderNode => {
   return (
     value !== null &&
     typeof value === 'object' &&
-    (['node-circle', 'node-rect'] as const).includes((value as RenderNode).type)
+    (['node-circle', 'node-rect', 'node-double'] as const).includes((value as RenderNode).type)
   )
 }
 

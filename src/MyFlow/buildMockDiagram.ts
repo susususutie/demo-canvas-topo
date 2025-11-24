@@ -42,6 +42,7 @@ function createMockData(flow: Flow): any {
         type,
         name: item,
         node_status: 0,
+        image: 'https://dummyimage.com/200x200/ffffff/cf50cf.png&text=' + item,
       })
     } else if (Array.isArray(item)) {
       item.forEach(row =>
@@ -52,6 +53,7 @@ function createMockData(flow: Flow): any {
             type,
             name: node,
             node_status: 0,
+            image: 'https://dummyimage.com/200x200/ffffff/cf50cf.png&text=' + node,
           })
         })
       )

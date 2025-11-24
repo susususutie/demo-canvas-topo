@@ -1,4 +1,12 @@
-import { Diagram, isRenderGroup, RenderNode, isRenderNode, RenderNodeCircle, RenderNodeRect } from '../type'
+import {
+  Diagram,
+  isRenderGroup,
+  RenderNode,
+  isRenderNode,
+  RenderNodeCircle,
+  RenderNodeRect,
+  RenderNodeDouble,
+} from '../type'
 
 /**
  * 将 FlowLayout 在 canvas 上渲染
@@ -35,6 +43,9 @@ async function drawNode(
       break
     case 'node-rect':
       await drawRect(ctx, { ...node, left: x, top: y } as RenderNodeRect)
+      break
+    case 'node-double':
+      await drawDouble(ctx, { ...node, left: x, top: y } as RenderNodeDouble)
       break
   }
   ctx.restore()
@@ -129,6 +140,122 @@ async function drawRect(ctx: CanvasRenderingContext2D, node: RenderNodeRect, deb
         node.top + node.height + bottomTextMarginTop + index * bottomTextHeight + bottomTextHeight / 2
       )
     }
+    ctx.closePath()
+  }
+}
+
+async function drawDouble(
+  ctx: CanvasRenderingContext2D,
+  node: RenderNodeDouble,
+  debug: boolean = false
+): Promise<void> {
+  const borderRadius = node.borderRadius ?? 4
+  // 背景
+  ctx.beginPath()
+  ctx.roundRect(node.left, node.top, node.width, node.height, borderRadius)
+  ctx.fillStyle = node.backgroundColor ?? '#e5f1ff'
+  ctx.fill()
+  ctx.closePath()
+
+  // image
+  if (node.image) {
+    const imageWidth = node.imageWidth ?? 56
+    const imageHeight = node.imageHeight ?? 56
+    const leftImage = new Image(imageWidth, imageHeight)
+    const rightImage = new Image(imageWidth, imageHeight)
+    leftImage.src = node.image[0]
+    rightImage.src = node.image[1]
+    const leftPromise = new Promise(resolve => {
+      leftImage.onload = resolve
+    })
+    const rightPromise = new Promise(resolve => {
+      rightImage.onload = resolve
+    })
+    await Promise.all([leftPromise, rightPromise])
+    const blankWidth = node.width - imageWidth * 2
+    const imgGap = blankWidth / 3
+
+    ctx.drawImage(
+      leftImage,
+      node.left + node.width / 2 - imageWidth - imgGap / 2,
+      node.top + (node.height - imageHeight) / 2,
+      imageWidth,
+      imageHeight
+    )
+    ctx.drawImage(
+      rightImage,
+      node.left + node.width / 2 + imgGap / 2,
+      node.top + (node.height - imageHeight) / 2,
+      imageWidth,
+      imageHeight
+    )
+  }
+
+  // label
+  if (node?.label?.trim()) {
+    // label 背景
+    if (node.labelBgColor) {
+      ctx.beginPath()
+      ctx.roundRect(node.left, node.top + node.height - (node.labelHeight ?? 20), node.width, node.labelHeight ?? 20, [
+        0,
+        0,
+        borderRadius,
+        borderRadius,
+      ])
+      ctx.fillStyle = node.labelBgColor
+      ctx.fill()
+      ctx.closePath()
+    }
+    // label 文本
+    ctx.beginPath()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = node.labelColor ?? '#333'
+    ctx.font = `${node.labelFontSize ?? 14}px ${node.labelFontFamily ?? 'Arial'}`
+    const label = truncateText(ctx, node.label.trim(), node.width)
+    ctx.fillText(label, node.left + node.width / 2, node.top + node.height - (node.labelHeight ?? 20) / 2)
+    ctx.closePath()
+  }
+
+  // bottom text
+  if (node?.bottomText?.length) {
+    const bottomTextHeight = node.bottomTextHeight ?? 20
+    const bottomTextMarginTop = node.bottomTextMarginTop ?? 8
+    ctx.beginPath()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = node.bottomTextColor ?? '#333'
+    ctx.font = `${node.bottomTextFontSize ?? 12}px ${node.bottomTextFontFamily ?? 'Arial'}`
+    // 底部文本居中显示，最大宽度为节点宽度的1.6倍，超出部分省略
+    node.bottomText.forEach((item, idx) => {
+      if (!item.trim()) {
+        return
+      }
+      const line = splitTextByLine(ctx, item.trim(), node.width * 1.6, 1)[0]
+
+      // dev 每行文本用不同颜色展示背景轮廓
+      if (debug) {
+        ctx.save()
+        ctx.beginPath()
+        ctx.fillStyle = `rgba(${Math.floor(Math.random() * 255)}, ${Math.floor(Math.random() * 255)}, ${Math.floor(Math.random() * 255)}, 0.1)`
+        ctx.rect(
+          node.left - node.width * 0.3,
+          node.top + node.height + bottomTextMarginTop + idx * bottomTextHeight,
+          node.width * 1.6,
+          bottomTextHeight
+        )
+        ctx.fill()
+        ctx.closePath()
+        ctx.restore()
+      }
+
+      ctx.fillText(
+        line,
+        node.left + node.width / 2,
+        node.top + node.height + bottomTextMarginTop + idx * bottomTextHeight + bottomTextHeight / 2
+      )
+    })
+
     ctx.closePath()
   }
 }
