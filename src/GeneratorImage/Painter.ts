@@ -176,14 +176,3 @@ export default class Painter extends BaseEvent {
   }
 }
 
-const obj = {
-  a: 1,
-  b: 2,
-  c: 3,
-}
-
-const list = [
-  1, //
-  2,
-  3,
-]
