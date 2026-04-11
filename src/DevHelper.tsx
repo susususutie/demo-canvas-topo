@@ -1,4 +1,4 @@
-import { LayoutItem } from './LinkArrange.tsx'
+export type LayoutItem = string | string[][]
 
 export default function DevHelper({ data }: { data: LayoutItem[] }) {
   return (
@@ -14,7 +14,7 @@ export default function DevHelper({ data }: { data: LayoutItem[] }) {
 
         return (
           <div key={index} className='flex flex-col gap-2 items-center p-2 border-solid border-1 border-cyan'>
-            {item.map((row, rIndex) => {
+            {item.map((row: string[], rIndex: number) => {
               if (typeof row === 'string') {
                 return (
                   <div key={row} className=''>
@@ -24,7 +24,7 @@ export default function DevHelper({ data }: { data: LayoutItem[] }) {
               }
               return (
                 <div key={rIndex} className='flex gap-4'>
-                  {row.map(rowItem => (
+                  {row.map((rowItem: string) => (
                     <div key={rowItem}>{rowItem}</div>
                   ))}
                 </div>

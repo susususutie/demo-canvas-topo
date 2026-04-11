@@ -8,15 +8,17 @@ import hooksPlugin from 'eslint-plugin-react-hooks'
 const myJsTsRules = {
   indent: ['error', 2],
   'arrow-body-style': ['warn', 'as-needed'],
-  // 不加`;` 除非 `;(function() { ... })()`
   semi: ['warn', 'never', { beforeStatementContinuationChars: 'always' }],
   quotes: ['warn', 'single'],
-  'no-unused-vars': 'warn',
+  'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
   'comma-spacing': 'warn',
   'comma-dangle': ['warn', 'only-multiline'],
 }
 
 export default [
+  {
+    ignores: [],
+  },
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],
     languageOptions: {
@@ -39,6 +41,7 @@ export default [
       // 此处禁用了eslint的`no-loss-of-precision`与`no-unused-vars`rules, 增加了一些`@typescript-eslint`开头的rules
       ...ts.configs['recommended'].rules,
       '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       ...myJsTsRules,
     },
   },
