@@ -2,20 +2,22 @@ import { useState } from 'react'
 import { Menu } from 'antd'
 import type { MenuProps } from 'antd'
 import Canvas2DDemo from './Canvas2DDemo'
+import Canvas2DZoomDemo from './Canvas2DZoomDemo'
 import ThreeDDemo from './ThreeDDemo'
 
 type MenuItem = Required<MenuProps>['items'][number]
 
 function App() {
-  const [currentDemo, setCurrentDemo] = useState<'2d' | '3d'>('2d')
+  const [currentDemo, setCurrentDemo] = useState<'2d' | '2d-zoom' | '3d'>('2d')
 
   const items: MenuItem[] = [
-    { key: '2d', label: '2D Canvas Demo' },
-    { key: '3d', label: '3D Three.js Demo' }
+    { key: '2d', label: '2D Canvas' },
+    { key: '2d-zoom', label: '2D Canvas 缩放版' },
+    { key: '3d', label: '3D Three.js' }
   ]
 
   const handleMenuClick: MenuProps['onClick'] = (e) => {
-    setCurrentDemo(e.key as '2d' | '3d')
+    setCurrentDemo(e.key as '2d' | '2d-zoom' | '3d')
   }
 
   return (
@@ -28,7 +30,9 @@ function App() {
         style={{ flexShrink: 0 }}
       />
       <div style={{ flex: 1, overflow: 'hidden' }}>
-        {currentDemo === '2d' ? <Canvas2DDemo /> : <ThreeDDemo />}
+        {currentDemo === '2d' && <Canvas2DDemo />}
+        {currentDemo === '2d-zoom' && <Canvas2DZoomDemo />}
+        {currentDemo === '3d' && <ThreeDDemo />}
       </div>
     </div>
   )

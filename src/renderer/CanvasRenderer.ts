@@ -5,6 +5,11 @@ export interface CanvasRendererConfig {
   height: number
   background?: string
   devicePixelRatio?: number
+  enableZoom?: boolean
+  enableMinimap?: boolean
+  minZoom?: number
+  maxZoom?: number
+  zoomSpeed?: number
 }
 
 export interface InteractionCallbacks {
@@ -12,6 +17,23 @@ export interface InteractionCallbacks {
   onNodeDoubleClick?: (_node: DAGNode, _event: MouseEvent) => void
   onNodeDelete?: (_node: DAGNode) => void
   onSelectionChange?: (_selectedNode: DAGNode | null) => void
+  onViewportChange?: (_viewport: ViewportState) => void
+}
+
+export interface ViewportState {
+  scale: number
+  offsetX: number
+  offsetY: number
+}
+
+export interface MiniMapConfig {
+  width?: number
+  height?: number
+  padding?: number
+  backgroundColor?: string
+  borderColor?: string
+  viewportColor?: string
+  nodeColor?: string
 }
 
 export class CanvasRenderer {
@@ -32,6 +54,31 @@ export class CanvasRenderer {
 
   private callbacks: InteractionCallbacks = {}
 
+  private scale = 1
+  private offsetX = 0
+  private offsetY = 0
+  private minZoom = 0.1
+  private maxZoom = 5
+  private zoomSpeed = 0.1
+  private isPanning = false
+  private panStartX = 0
+  private panStartY = 0
+  private lastPanOffsetX = 0
+  private lastPanOffsetY = 0
+  private enableZoom = false
+  private minimapCanvas: HTMLCanvasElement | null = null
+  private minimapContainer: HTMLDivElement | null = null
+  private isMinimapDragging = false
+  private minimapConfig: MiniMapConfig = {
+    width: 150,
+    height: 100,
+    padding: 10,
+    backgroundColor: '#ffffff',
+    borderColor: '#d9d9d9',
+    viewportColor: 'rgba(24, 144, 255, 0.2)',
+    nodeColor: '#1890ff',
+  }
+
   constructor(container: HTMLElement, config: CanvasRendererConfig) {
     const dpr = config.devicePixelRatio || window.devicePixelRatio || 1
 
@@ -50,9 +97,163 @@ export class CanvasRenderer {
     this.ctx.scale(dpr, dpr)
 
     this.config = config
+    this.enableZoom = config.enableZoom || false
+    this.minZoom = config.minZoom || 0.1
+    this.maxZoom = config.maxZoom || 5
+    this.zoomSpeed = config.zoomSpeed || 0.1
+
     container.appendChild(this.canvas)
 
+    if (config.enableMinimap) {
+      this.createMinimap(container)
+    }
+
     this.setupEventListeners()
+  }
+
+  private createMinimap(container: HTMLElement): void {
+    if (!this.minimapCanvas) {
+      this.minimapContainer = document.createElement('div')
+      this.minimapContainer.style.position = 'absolute'
+      this.minimapContainer.style.right = '10px'
+      this.minimapContainer.style.bottom = '10px'
+      this.minimapContainer.style.border = `1px solid ${this.minimapConfig.borderColor}`
+      this.minimapContainer.style.borderRadius = '4px'
+      this.minimapContainer.style.backgroundColor = this.minimapConfig.backgroundColor || '#fff'
+      this.minimapContainer.style.boxShadow = '0 2px 8px rgba(0,0,0,0.15)'
+      this.minimapContainer.style.zIndex = '1000'
+      this.minimapContainer.style.overflow = 'hidden'
+
+      const mmWidth = this.minimapConfig.width || 150
+      const mmHeight = this.minimapConfig.height || 100
+      this.minimapContainer.style.width = `${mmWidth + 20}px`
+      this.minimapContainer.style.height = `${mmHeight + 20}px`
+
+      this.minimapCanvas = document.createElement('canvas')
+      this.minimapCanvas.width = mmWidth
+      this.minimapCanvas.height = mmHeight
+      this.minimapCanvas.style.margin = '10px'
+      this.minimapCanvas.style.cursor = 'pointer'
+
+      this.minimapContainer.appendChild(this.minimapCanvas)
+      container.appendChild(this.minimapContainer)
+
+      this.minimapCanvas.addEventListener('mousedown', this.handleMinimapMouseDown.bind(this))
+      this.minimapCanvas.addEventListener('mousemove', this.handleMinimapMouseMove.bind(this))
+      this.minimapCanvas.addEventListener('mouseup', this.handleMinimapMouseUp.bind(this))
+      this.minimapCanvas.addEventListener('mouseleave', this.handleMinimapMouseUp.bind(this))
+    }
+  }
+
+  private handleMinimapMouseDown(e: MouseEvent): void {
+    if (!this.minimapCanvas) return
+    this.isMinimapDragging = true
+    this.panToMinimapPosition(e.clientX, e.clientY)
+  }
+
+  private handleMinimapMouseMove(e: MouseEvent): void {
+    if (!this.minimapCanvas || !this.isMinimapDragging) return
+    this.panToMinimapPosition(e.clientX, e.clientY)
+  }
+
+  private handleMinimapMouseUp(): void {
+    this.isMinimapDragging = false
+  }
+
+  private panToMinimapPosition(clientX: number, clientY: number): void {
+    const rect = this.minimapCanvas!.getBoundingClientRect()
+    const mmX = clientX - rect.left
+    const mmY = clientY - rect.top
+
+    const bounds = this.calculateContentBounds()
+    if (!bounds) return
+
+    const mmWidth = this.minimapCanvas!.width
+    const mmHeight = this.minimapCanvas!.height
+
+    const contentWidth = bounds.maxX - bounds.minX
+    const contentHeight = bounds.maxY - bounds.minY
+
+    const mmScale = Math.min(mmWidth / contentWidth, mmHeight / contentHeight) * 0.8
+
+    const mmOffsetX = (mmWidth - contentWidth * mmScale) / 2 - bounds.minX * mmScale
+    const mmOffsetY = (mmHeight - contentHeight * mmScale) / 2 - bounds.minY * mmScale
+
+    const worldX = (mmX - mmOffsetX) / mmScale
+    const worldY = (mmY - mmOffsetY) / mmScale
+
+    this.offsetX = this.config.width / 2 - worldX * this.scale
+    this.offsetY = this.config.height / 2 - worldY * this.scale
+
+    this.callbacks.onViewportChange?.({ scale: this.scale, offsetX: this.offsetX, offsetY: this.offsetY })
+    this.render(this.nodes, this.edges)
+  }
+
+  private calculateContentBounds(): { minX: number; minY: number; maxX: number; maxY: number } | null {
+    if (this.nodes.length === 0) return null
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+
+    this.nodes.forEach(node => {
+      minX = Math.min(minX, node.x)
+      minY = Math.min(minY, node.y)
+      maxX = Math.max(maxX, node.x + node.width)
+      maxY = Math.max(maxY, node.y + node.height)
+    })
+
+    const padding = 50
+    return {
+      minX: minX - padding,
+      minY: minY - padding,
+      maxX: maxX + padding,
+      maxY: maxY + padding,
+    }
+  }
+
+  private renderMinimap(): void {
+    if (!this.minimapCanvas) return
+
+    const mmCtx = this.minimapCanvas.getContext('2d')
+    if (!mmCtx) return
+
+    const mmWidth = this.minimapCanvas.width
+    const mmHeight = this.minimapCanvas.height
+
+    mmCtx.fillStyle = this.minimapConfig.backgroundColor || '#fff'
+    mmCtx.fillRect(0, 0, mmWidth, mmHeight)
+
+    const bounds = this.calculateContentBounds()
+    if (!bounds) return
+
+    const contentWidth = bounds.maxX - bounds.minX
+    const contentHeight = bounds.maxY - bounds.minY
+
+    const scaleX = mmWidth / contentWidth
+    const scaleY = mmHeight / contentHeight
+    const mmScale = Math.min(scaleX, scaleY) * 0.8
+
+    const offsetX = (mmWidth - contentWidth * mmScale) / 2 - bounds.minX * mmScale
+    const offsetY = (mmHeight - contentHeight * mmScale) / 2 - bounds.minY * mmScale
+
+    this.nodes.forEach(node => {
+      mmCtx.fillStyle = this.minimapConfig.nodeColor || '#1890ff'
+      const x = node.x * mmScale + offsetX
+      const y = node.y * mmScale + offsetY
+      const w = node.width * mmScale
+      const h = node.height * mmScale
+      mmCtx.fillRect(x, y, w, h)
+    })
+
+    const viewX = -this.offsetX / this.scale * mmScale + offsetX
+    const viewY = -this.offsetY / this.scale * mmScale + offsetY
+    const viewW = this.config.width * mmScale
+    const viewH = this.config.height * mmScale
+
+    mmCtx.strokeStyle = this.minimapConfig.viewportColor || 'rgba(24, 144, 255, 0.5)'
+    mmCtx.lineWidth = 2
+    mmCtx.strokeRect(viewX, viewY, viewW, viewH)
+    mmCtx.fillStyle = this.minimapConfig.viewportColor || 'rgba(24, 144, 255, 0.1)'
+    mmCtx.fillRect(viewX, viewY, viewW, viewH)
   }
 
   private setupEventListeners(): void {
@@ -62,6 +263,44 @@ export class CanvasRenderer {
     this.canvas.addEventListener('dblclick', this.handleDoubleClick.bind(this))
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault())
     this.canvas.addEventListener('keydown', this.handleKeyDown.bind(this))
+
+    if (this.enableZoom) {
+      this.canvas.addEventListener('wheel', this.handleWheel.bind(this), { passive: false })
+      this.canvas.addEventListener('mousedown', this.handlePanStart.bind(this))
+    }
+  }
+
+  private handleWheel(e: WheelEvent): void {
+    e.preventDefault()
+    const rect = this.canvas.getBoundingClientRect()
+    const mouseX = e.clientX - rect.left
+    const mouseY = e.clientY - rect.top
+
+    const zoomDelta = e.deltaY > 0 ? -this.zoomSpeed : this.zoomSpeed
+    const newScale = Math.max(this.minZoom, Math.min(this.maxZoom, this.scale * (1 + zoomDelta)))
+
+    const worldX = (mouseX - this.offsetX) / this.scale
+    const worldY = (mouseY - this.offsetY) / this.scale
+
+    this.scale = newScale
+
+    this.offsetX = mouseX - worldX * this.scale
+    this.offsetY = mouseY - worldY * this.scale
+
+    this.callbacks.onViewportChange?.({ scale: this.scale, offsetX: this.offsetX, offsetY: this.offsetY })
+    this.render(this.nodes, this.edges)
+  }
+
+  private handlePanStart(e: MouseEvent): void {
+    if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
+      e.preventDefault()
+      this.isPanning = true
+      this.panStartX = e.clientX
+      this.panStartY = e.clientY
+      this.lastPanOffsetX = this.offsetX
+      this.lastPanOffsetY = this.offsetY
+      this.canvas.style.cursor = 'grabbing'
+    }
   }
 
   private handleMouseDown(e: MouseEvent): void {
@@ -69,7 +308,9 @@ export class CanvasRenderer {
     const x = e.clientX - rect.left
     const y = e.clientY - rect.top
 
-    const clickedNode = this.hitTest(x, y)
+    const worldX = (x - this.offsetX) / this.scale
+    const worldY = (y - this.offsetY) / this.scale
+    const clickedNode = this.hitTest(worldX, worldY)
 
     if (clickedNode) {
       this.selectedNode = clickedNode
@@ -89,6 +330,15 @@ export class CanvasRenderer {
         this.callbacks.onSelectionChange?.(null)
         this.render(this.nodes, this.edges)
       }
+
+      if (this.enableZoom) {
+        this.isPanning = true
+        this.panStartX = e.clientX
+        this.panStartY = e.clientY
+        this.lastPanOffsetX = this.offsetX
+        this.lastPanOffsetY = this.offsetY
+        this.canvas.style.cursor = 'grabbing'
+      }
     }
   }
 
@@ -97,19 +347,33 @@ export class CanvasRenderer {
     const x = e.clientX - rect.left
     const y = e.clientY - rect.top
 
+    if (this.isPanning) {
+      const dx = e.clientX - this.panStartX
+      const dy = e.clientY - this.panStartY
+
+      this.offsetX = this.lastPanOffsetX + dx
+      this.offsetY = this.lastPanOffsetY + dy
+
+      this.callbacks.onViewportChange?.({ scale: this.scale, offsetX: this.offsetX, offsetY: this.offsetY })
+      this.render(this.nodes, this.edges)
+      return
+    }
+
     if (this.isDragging && this.selectedNode) {
-      const dx = x - this.dragStartX
-      const dy = y - this.dragStartY
+      const dx = (x - this.dragStartX) / this.scale
+      const dy = (y - this.dragStartY) / this.scale
 
       this.selectedNode.x = this.dragNodeStartX + dx
       this.selectedNode.y = this.dragNodeStartY + dy
 
       this.render(this.nodes, this.edges)
     } else {
-      const hovered = this.hitTest(x, y)
+      const worldX = (x - this.offsetX) / this.scale
+      const worldY = (y - this.offsetY) / this.scale
+      const hovered = this.hitTest(worldX, worldY)
       if (hovered !== this.hoveredNode) {
         this.hoveredNode = hovered
-        this.canvas.style.cursor = hovered ? 'grab' : 'default'
+        this.canvas.style.cursor = hovered ? 'grab' : (this.enableZoom ? 'grab' : 'default')
         this.render(this.nodes, this.edges)
       }
     }
@@ -118,7 +382,11 @@ export class CanvasRenderer {
   private handleMouseUp(): void {
     if (this.isDragging) {
       this.isDragging = false
-      this.canvas.style.cursor = this.selectedNode ? 'grab' : 'default'
+      this.canvas.style.cursor = this.selectedNode ? 'grab' : (this.enableZoom ? 'grab' : 'default')
+    }
+    if (this.isPanning) {
+      this.isPanning = false
+      this.canvas.style.cursor = this.enableZoom ? 'grab' : 'default'
     }
   }
 
@@ -127,7 +395,9 @@ export class CanvasRenderer {
     const x = e.clientX - rect.left
     const y = e.clientY - rect.top
 
-    const clickedNode = this.hitTest(x, y)
+    const worldX = (x - this.offsetX) / this.scale
+    const worldY = (y - this.offsetY) / this.scale
+    const clickedNode = this.hitTest(worldX, worldY)
     if (clickedNode) {
       this.callbacks.onNodeDoubleClick?.(clickedNode, e)
     }
@@ -204,6 +474,18 @@ export class CanvasRenderer {
     this.canvas.removeEventListener('mouseup', this.handleMouseUp)
     this.canvas.removeEventListener('dblclick', this.handleDoubleClick)
     this.canvas.removeEventListener('keydown', this.handleKeyDown)
+    if (this.enableZoom) {
+      this.canvas.removeEventListener('wheel', this.handleWheel)
+      this.canvas.removeEventListener('mousedown', this.handlePanStart)
+    }
+    if (this.minimapCanvas) {
+      this.minimapCanvas.remove()
+      this.minimapCanvas = null
+    }
+    if (this.minimapContainer) {
+      this.minimapContainer.remove()
+      this.minimapContainer = null
+    }
     this.canvas.remove()
   }
 
@@ -233,8 +515,17 @@ export class CanvasRenderer {
     }
 
     this.clear()
+
+    this.ctx.save()
+    this.ctx.translate(this.offsetX, this.offsetY)
+    this.ctx.scale(this.scale, this.scale)
+
     this.renderEdges(edges, nodes)
     this.renderNodes(nodes)
+
+    this.ctx.restore()
+
+    this.renderMinimap()
   }
 
   private renderEdges(edges: DAGEdge[], nodes: DAGNode[]): void {
@@ -504,6 +795,71 @@ export class CanvasRenderer {
     } else {
       img.onload = () => ctx.drawImage(img, x, y, w, h)
     }
+  }
+
+  getViewport(): ViewportState {
+    return { scale: this.scale, offsetX: this.offsetX, offsetY: this.offsetY }
+  }
+
+  setZoom(scale: number): void {
+    const centerX = this.config.width / 2
+    const centerY = this.config.height / 2
+    const newScale = Math.max(this.minZoom, Math.min(this.maxZoom, scale))
+
+    const worldX = (centerX - this.offsetX) / this.scale
+    const worldY = (centerY - this.offsetY) / this.scale
+
+    this.scale = newScale
+    this.offsetX = centerX - worldX * this.scale
+    this.offsetY = centerY - worldY * this.scale
+
+    this.callbacks.onViewportChange?.({ scale: this.scale, offsetX: this.offsetX, offsetY: this.offsetY })
+    this.render(this.nodes, this.edges)
+  }
+
+  zoomIn(): void {
+    this.setZoom(this.scale * (1 + this.zoomSpeed))
+  }
+
+  zoomOut(): void {
+    this.setZoom(this.scale * (1 - this.zoomSpeed))
+  }
+
+  fitToContent(): void {
+    const bounds = this.calculateContentBounds()
+    if (!bounds) return
+
+    const contentWidth = bounds.maxX - bounds.minX
+    const contentHeight = bounds.maxY - bounds.minY
+
+    const padding = 50
+    const scaleX = (this.config.width - padding * 2) / contentWidth
+    const scaleY = (this.config.height - padding * 2) / contentHeight
+    const newScale = Math.max(this.minZoom, Math.min(this.maxZoom, Math.min(scaleX, scaleY)))
+
+    this.scale = newScale
+    this.offsetX = (this.config.width - contentWidth * this.scale) / 2 - bounds.minX * this.scale
+    this.offsetY = (this.config.height - contentHeight * this.scale) / 2 - bounds.minY * this.scale
+
+    this.callbacks.onViewportChange?.({ scale: this.scale, offsetX: this.offsetX, offsetY: this.offsetY })
+    this.render(this.nodes, this.edges)
+  }
+
+  resetZoom(): void {
+    this.scale = 1
+    this.offsetX = 0
+    this.offsetY = 0
+
+    this.callbacks.onViewportChange?.({ scale: this.scale, offsetX: this.offsetX, offsetY: this.offsetY })
+    this.render(this.nodes, this.edges)
+  }
+
+  panTo(x: number, y: number): void {
+    this.offsetX = this.config.width / 2 - x * this.scale
+    this.offsetY = this.config.height / 2 - y * this.scale
+
+    this.callbacks.onViewportChange?.({ scale: this.scale, offsetX: this.offsetX, offsetY: this.offsetY })
+    this.render(this.nodes, this.edges)
   }
 
   getCanvas(): HTMLCanvasElement {
