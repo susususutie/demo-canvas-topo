@@ -163,13 +163,7 @@ function DemoCanvas({ data, width, height }: DemoCanvasProps) {
       renderer.destroy()
       rendererRef.current = null
     }
-  }, [width, height])
-
-  useEffect(() => {
-    if (rendererRef.current) {
-      rendererRef.current.render(nodes, edges)
-    }
-  }, [nodes, edges])
+  }, [width, height, nodes, edges])
 
   const handleDelete = () => {
     if (selectedNode) {

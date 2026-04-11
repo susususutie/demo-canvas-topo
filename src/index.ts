@@ -187,7 +187,7 @@ export class UniformDAGEditor {
 
     nodesGroup.innerHTML = ''
     nodes.forEach(node => {
-      let element: SVGElement
+      let element: SVGElement | null = null
 
       if (node.type === 'circle') {
         element = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
@@ -197,7 +197,7 @@ export class UniformDAGEditor {
         element.setAttribute('fill', node.backgroundColor || '#e8f4ff')
         element.setAttribute('stroke', node.borderColor || '#1890ff')
         element.setAttribute('stroke-width', String(node.borderWidth || 2))
-      } else {
+      } else if (node.type === 'rect' || node.type === 'double') {
         element = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
         element.setAttribute('x', String(node.x))
         element.setAttribute('y', String(node.y))
@@ -207,6 +207,93 @@ export class UniformDAGEditor {
         element.setAttribute('fill', node.backgroundColor || '#ffffff')
         element.setAttribute('stroke', '#d9d9d9')
         element.setAttribute('stroke-width', '1')
+      } else if (node.type === 'sphere') {
+        element = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        element.setAttribute('cx', String(node.x + node.width / 2))
+        element.setAttribute('cy', String(node.y + node.height / 2))
+        element.setAttribute('r', String(node.radius || Math.min(node.width, node.height) / 2))
+        element.setAttribute('fill', node.backgroundColor || '#e8f4ff')
+        element.setAttribute('stroke', node.borderColor || '#1890ff')
+        element.setAttribute('stroke-width', String(node.borderWidth || 2))
+      } else if (node.type === 'cylinder') {
+        const ellipse = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse')
+        ellipse.setAttribute('cx', String(node.x + node.width / 2))
+        ellipse.setAttribute('cy', String(node.y + node.height / 2))
+        ellipse.setAttribute('rx', String(node.radiusTop || Math.min(node.width, node.height) / 4))
+        ellipse.setAttribute('ry', String((node.depth || node.height || 4) / 4))
+        ellipse.setAttribute('fill', node.backgroundColor || '#e8f4ff')
+        ellipse.setAttribute('stroke', node.borderColor || '#1890ff')
+        ellipse.setAttribute('stroke-width', String(node.borderWidth || 2))
+        element = ellipse
+      } else if (node.type === 'cube') {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+        rect.setAttribute('x', String(node.x))
+        rect.setAttribute('y', String(node.y))
+        rect.setAttribute('width', String(node.width))
+        rect.setAttribute('height', String(node.height))
+        rect.setAttribute('fill', node.backgroundColor || '#e8f4ff')
+        rect.setAttribute('stroke', node.borderColor || '#1890ff')
+        rect.setAttribute('stroke-width', String(node.borderWidth || 2))
+        rect.setAttribute('stroke-dasharray', '5,3')
+
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+        text.setAttribute('x', String(node.x + node.width / 2))
+        text.setAttribute('y', String(node.y - 8))
+        text.setAttribute('text-anchor', 'middle')
+        text.setAttribute('fill', '#666')
+        text.setAttribute('font-size', '10')
+        text.setAttribute('font-weight', 'bold')
+        text.textContent = '3D'
+
+        g.appendChild(rect)
+        g.appendChild(text)
+        element = g
+      } else if (node.type === 'polyhedron') {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+
+        const radius = node.radius || Math.min(node.width, node.height) / 2
+        const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon')
+
+        let points: string
+        const cx = node.x + node.width / 2
+        const cy = node.y + node.height / 2
+
+        switch (node.polyhedronType) {
+        case 'tetrahedron':
+          points = this.generatePolygonPoints(cx, cy, radius, 3)
+          break
+        case 'octahedron':
+          points = this.generatePolygonPoints(cx, cy, radius, 8)
+          break
+        case 'icosahedron':
+          points = this.generatePolygonPoints(cx, cy, radius, 20)
+          break
+        case 'dodecahedron':
+          points = this.generatePolygonPoints(cx, cy, radius, 12)
+          break
+        default:
+          points = this.generatePolygonPoints(cx, cy, radius, 6)
+        }
+
+        polygon.setAttribute('points', points)
+        polygon.setAttribute('fill', node.backgroundColor || '#e8f4ff')
+        polygon.setAttribute('stroke', node.borderColor || '#1890ff')
+        polygon.setAttribute('stroke-width', String(node.borderWidth || 2))
+
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+        text.setAttribute('x', String(cx))
+        text.setAttribute('y', String(node.y - 8))
+        text.setAttribute('text-anchor', 'middle')
+        text.setAttribute('fill', '#666')
+        text.setAttribute('font-size', '10')
+        text.setAttribute('font-weight', 'bold')
+        text.textContent = '3D'
+
+        g.appendChild(polygon)
+        g.appendChild(text)
+        element = g
       }
 
       if (node.label) {
@@ -221,7 +308,9 @@ export class UniformDAGEditor {
         nodesGroup!.appendChild(text)
       }
 
-      nodesGroup!.appendChild(element)
+      if (element) {
+        nodesGroup!.appendChild(element)
+      }
     })
   }
 
@@ -251,6 +340,17 @@ export class UniformDAGEditor {
       this.svgElement.remove()
       this.svgElement = null
     }
+  }
+
+  private generatePolygonPoints(cx: number, cy: number, radius: number, sides: number): string {
+    const points: string[] = []
+    for (let i = 0; i < sides; i++) {
+      const angle = (i * 2 * Math.PI) / sides - Math.PI / 2
+      const x = cx + radius * Math.cos(angle)
+      const y = cy + radius * Math.sin(angle)
+      points.push(`${x},${y}`)
+    }
+    return points.join(' ')
   }
 }
 

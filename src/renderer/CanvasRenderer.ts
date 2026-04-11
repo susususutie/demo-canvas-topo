@@ -8,10 +8,10 @@ export interface CanvasRendererConfig {
 }
 
 export interface InteractionCallbacks {
-  onNodeClick?: (node: DAGNode, event: MouseEvent) => void
-  onNodeDoubleClick?: (node: DAGNode, event: MouseEvent) => void
-  onNodeDelete?: (node: DAGNode) => void
-  onSelectionChange?: (selectedNode: DAGNode | null) => void
+  onNodeClick?: (_node: DAGNode, _event: MouseEvent) => void
+  onNodeDoubleClick?: (_node: DAGNode, _event: MouseEvent) => void
+  onNodeDelete?: (_node: DAGNode) => void
+  onSelectionChange?: (_selectedNode: DAGNode | null) => void
 }
 
 export class CanvasRenderer {

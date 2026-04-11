@@ -38,7 +38,69 @@ export interface DAGNodeDouble extends DAGNodeBase {
   bottomTexts?: [string, string]
 }
 
-export type DAGNode = DAGNodeCircle | DAGNodeRect | DAGNodeDouble
+export type PolyhedronType = 'octahedron' | 'dodecahedron' | 'icosahedron' | 'tetrahedron'
+
+export interface DAGNodeCube extends DAGNodeBase {
+  type: 'cube'
+  depth?: number
+  backgroundColor?: string
+  borderColor?: string
+  borderWidth?: number
+  labelColor?: string
+  labelFontSize?: number
+  rotationX?: number
+  rotationY?: number
+  rotationZ?: number
+  materialType?: 'solid' | 'wireframe' | 'glass'
+}
+
+export interface DAGNodeCylinder extends DAGNodeBase {
+  type: 'cylinder'
+  depth?: number
+  radiusTop?: number
+  radiusBottom?: number
+  backgroundColor?: string
+  borderColor?: string
+  borderWidth?: number
+  labelColor?: string
+  labelFontSize?: number
+  rotationX?: number
+  rotationY?: number
+  rotationZ?: number
+  materialType?: 'solid' | 'wireframe' | 'glass'
+}
+
+export interface DAGNodeSphere extends DAGNodeBase {
+  type: 'sphere'
+  radius?: number
+  backgroundColor?: string
+  borderColor?: string
+  borderWidth?: number
+  labelColor?: string
+  labelFontSize?: number
+  rotationX?: number
+  rotationY?: number
+  rotationZ?: number
+  materialType?: 'solid' | 'wireframe' | 'glass'
+  segments?: number
+}
+
+export interface DAGNodePolyhedron extends DAGNodeBase {
+  type: 'polyhedron'
+  polyhedronType: PolyhedronType
+  radius?: number
+  backgroundColor?: string
+  borderColor?: string
+  borderWidth?: number
+  labelColor?: string
+  labelFontSize?: number
+  rotationX?: number
+  rotationY?: number
+  rotationZ?: number
+  materialType?: 'solid' | 'wireframe' | 'glass'
+}
+
+export type DAGNode = DAGNodeCircle | DAGNodeRect | DAGNodeDouble | DAGNodeCube | DAGNodeCylinder | DAGNodeSphere | DAGNodePolyhedron
 
 export interface DAGEdge {
   id: string
@@ -62,7 +124,7 @@ export interface DAGGraph {
   height: number
 }
 
-export type NodeType = 'circle' | 'rect' | 'double'
+export type NodeType = 'circle' | 'rect' | 'double' | 'cube' | 'cylinder' | 'sphere' | 'polyhedron'
 export type ArrowType = 'block' | 'circle' | 'none'
 
 export interface CreateNodeOptions {
@@ -83,6 +145,16 @@ export interface CreateNodeOptions {
   imageWidth?: number
   imageHeight?: number
   bottomText?: string
+  depth?: number
+  radius?: number
+  radiusTop?: number
+  radiusBottom?: number
+  polyhedronType?: PolyhedronType
+  rotationX?: number
+  rotationY?: number
+  rotationZ?: number
+  materialType?: 'solid' | 'wireframe' | 'glass'
+  segments?: number
 }
 
 export interface CreateEdgeOptions {
