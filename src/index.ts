@@ -299,7 +299,7 @@ export class UniformDAGEditor {
       if (node.label) {
         const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
         text.setAttribute('x', String(node.x + node.width / 2))
-        text.setAttribute('y', String(node.y + node.height / 2))
+        text.setAttribute('y', String(node.y + (node.height || 0) / 2))
         text.setAttribute('text-anchor', 'middle')
         text.setAttribute('dominant-baseline', 'middle')
         text.setAttribute('fill', node.labelColor || '#262626')

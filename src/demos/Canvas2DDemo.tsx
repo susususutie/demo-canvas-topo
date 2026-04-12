@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CanvasRenderer } from './renderer/CanvasRenderer'
-import type { DAGNode, DAGEdge } from './core/types'
+import { CanvasRenderer } from '../renderer/CanvasRenderer'
+import type { DAGNode, DAGEdge } from '../core/types'
 
 const example1Data = {
   name: 'Basic Chain',
@@ -106,149 +106,94 @@ const example5Data = {
 
 const examples = [example1Data, example2Data, example3Data, example4Data, example5Data]
 
-interface DemoCanvasProps {
-  data: {
-    name: string
-    nodes: DAGNode[]
-    edges: DAGEdge[]
-  }
-  width: number
-  height: number
-}
-
-function DemoCanvas({ data, width, height }: DemoCanvasProps) {
+export default function Canvas2DDemo() {
   const containerRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<CanvasRenderer | null>(null)
-  const [selectedNode, setSelectedNode] = useState<DAGNode | null>(null)
-  const [nodes, setNodes] = useState<DAGNode[]>(data.nodes)
-  const [edges, setEdges] = useState<DAGEdge[]>(data.edges)
-
-  useEffect(() => {
-    setNodes(data.nodes)
-    setEdges(data.edges)
-  }, [data.nodes, data.edges])
+  const [currentExample, setCurrentExample] = useState(0)
+  const [selectedNodeInfo, setSelectedNodeInfo] = useState<string>('')
 
   useEffect(() => {
     if (!containerRef.current) return
 
-    const renderer = new CanvasRenderer(containerRef.current, {
-      width,
-      height,
+    const container = containerRef.current
+    const renderer = new CanvasRenderer(container, {
+      width: 800,
+      height: 500,
       background: '#fafafa',
+      enableZoom: false,
     })
 
     rendererRef.current = renderer
 
     renderer.setCallbacks({
       onNodeClick: (node) => {
-        console.log('Node clicked:', node.label || node.id)
-      },
-      onNodeDoubleClick: (node) => {
-        console.log('Node double-clicked:', node.label || node.id)
+        setSelectedNodeInfo(`Clicked: ${node.label} (${node.type})`)
       },
       onNodeDelete: (node) => {
-        console.log('Node deleted:', node.label || node.id)
-        setNodes(prev => prev.filter(n => n.id !== node.id))
-        setEdges(prev => prev.filter(e => e.source !== node.id && e.target !== node.id))
-        setSelectedNode(null)
+        setSelectedNodeInfo(`Deleted: ${node.label}`)
       },
       onSelectionChange: (node) => {
-        setSelectedNode(node)
+        if (node) {
+          setSelectedNodeInfo(`Selected: ${node.label}`)
+        } else {
+          setSelectedNodeInfo('')
+        }
       },
     })
 
-    renderer.render(nodes, edges)
-
     return () => {
       renderer.destroy()
-      rendererRef.current = null
     }
-  }, [width, height, nodes, edges])
+  }, [])
 
-  const handleDelete = () => {
-    if (selectedNode) {
-      setNodes(prev => prev.filter(n => n.id !== selectedNode.id))
-      setEdges(prev => prev.filter(e => e.source !== selectedNode.id && e.target !== selectedNode.id))
-      setSelectedNode(null)
-    }
+  useEffect(() => {
+    const renderer = rendererRef.current
+    if (!renderer) return
+
+    const example = examples[currentExample]
+    renderer.render(example.nodes as DAGNode[], example.edges as DAGEdge[])
+  }, [currentExample])
+
+  const handleExampleChange = (index: number) => {
+    setCurrentExample(index)
   }
 
   return (
-    <div>
+    <div style={{ padding: '20px' }}>
+      <div style={{ marginBottom: '16px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        {examples.map((example, index) => (
+          <button
+            key={index}
+            onClick={() => handleExampleChange(index)}
+            style={{
+              padding: '8px 16px',
+              border: '1px solid #d9d9d9',
+              borderRadius: '6px',
+              background: currentExample === index ? '#1890ff' : '#fff',
+              color: currentExample === index ? '#fff' : '#000',
+              cursor: 'pointer',
+            }}
+          >
+            {example.name}
+          </button>
+        ))}
+      </div>
       <div
         ref={containerRef}
         style={{
-          border: '1px solid #e8e8e8',
-          borderRadius: 8,
+          width: '800px',
+          height: '500px',
+          border: '1px solid #d9d9d9',
+          borderRadius: '8px',
           overflow: 'hidden',
           background: '#fafafa',
-          marginBottom: 12,
         }}
       />
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '8px 12px',
-          background: '#fff',
-          border: '1px solid #e8e8e8',
-          borderRadius: 8,
-        }}
-      >
-        <span style={{ fontSize: 12, color: '#666' }}>
-          {selectedNode ? (
-            <>已选中: <strong>{selectedNode.label || selectedNode.id}</strong> (Type: {selectedNode.type})</>
-          ) : (
-            '点击节点以选中'
-          )}
-        </span>
-        {selectedNode && (
-          <button
-            onClick={handleDelete}
-            style={{
-              padding: '4px 12px',
-              background: '#ff4d4f',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 4,
-              cursor: 'pointer',
-              fontSize: 12,
-            }}
-          >
-            删除节点 (Delete)
-          </button>
-        )}
-        <span style={{ marginLeft: 'auto', fontSize: 11, color: '#999' }}>
-          拖拽移动 | 双击 | Delete 删除
-        </span>
-      </div>
-    </div>
-  )
-}
-
-export default function Canvas2DDemo() {
-  return (
-    <div style={{ padding: 24, background: '#f0f2f5', minHeight: '100%' }}>
-      <h1 style={{ marginBottom: 24, fontSize: 24, fontWeight: 600, color: '#1f1f1f' }}>
-        Canvas 2D Renderer Demo
-      </h1>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(500px, 1fr))',
-          gap: 24,
-        }}
-      >
-        {examples.map((example, index) => (
-          <div key={index}>
-            <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 500, color: '#262626' }}>
-              {index + 1}. {example.name}
-            </h3>
-            <DemoCanvas data={example} width={800} height={600} />
-          </div>
-        ))}
-      </div>
+      {selectedNodeInfo && (
+        <div style={{ marginTop: '12px', color: '#1890ff' }}>
+          {selectedNodeInfo}
+        </div>
+      )}
     </div>
   )
 }

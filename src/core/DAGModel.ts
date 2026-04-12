@@ -101,9 +101,9 @@ export class DAGModel {
 
     const id = options.id || this.generateEdgeId()
     const sourceX = sourceNode.x + sourceNode.width
-    const sourceY = sourceNode.y + sourceNode.height / 2
+    const sourceY = sourceNode.y + (sourceNode.height || 0) / 2
     const targetX = targetNode.x
-    const targetY = targetNode.y + targetNode.height / 2
+    const targetY = targetNode.y + (targetNode.height || 0) / 2
 
     const edge: DAGEdge = {
       id,
@@ -182,11 +182,11 @@ export class DAGModel {
     this.edges.forEach((edge) => {
       if (edge.source === nodeId) {
         edge.sourceX = node.x + node.width
-        edge.sourceY = node.y + node.height / 2
+        edge.sourceY = node.y + (node.height || 0) / 2
       }
       if (edge.target === nodeId) {
         edge.targetX = node.x
-        edge.targetY = node.y + node.height / 2
+        edge.targetY = node.y + (node.height || 0) / 2
       }
     })
   }

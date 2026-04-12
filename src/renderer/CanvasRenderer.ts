@@ -80,6 +80,9 @@ export class CanvasRenderer {
     nodeColor: '#1890ff',
   }
 
+  private imageCache: Map<string, HTMLImageElement> = new Map()
+  private imageLoadCallbacks: Map<string, Array<() => void>> = new Map()
+
   constructor(container: HTMLElement, config: CanvasRendererConfig) {
     const dpr = config.devicePixelRatio || window.devicePixelRatio || 1
 
@@ -199,7 +202,7 @@ export class CanvasRenderer {
       minX = Math.min(minX, node.x)
       minY = Math.min(minY, node.y)
       maxX = Math.max(maxX, node.x + node.width)
-      maxY = Math.max(maxY, node.y + node.height)
+      maxY = Math.max(maxY, node.y + (node.height || 0))
     })
 
     const padding = 50
@@ -241,7 +244,7 @@ export class CanvasRenderer {
       const x = node.x * mmScale + offsetX
       const y = node.y * mmScale + offsetY
       const w = node.width * mmScale
-      const h = node.height * mmScale
+      const h = (node.height || 0) * mmScale
       mmCtx.fillRect(x, y, w, h)
     })
 
@@ -460,7 +463,7 @@ export class CanvasRenderer {
     case 'polyhedron':
     case 'card':
       return x >= node.x && x <= node.x + node.width &&
-             y >= node.y && y <= node.y + node.height
+             y >= node.y && y <= node.y + (node.height || 0)
     default:
       return false
     }
@@ -563,11 +566,11 @@ export class CanvasRenderer {
 
       if (sourceNode) {
         edge.sourceX = sourceNode.x + sourceNode.width / 2
-        edge.sourceY = sourceNode.y + sourceNode.height / 2
+        edge.sourceY = sourceNode.y + (sourceNode.height || 0) / 2
       }
       if (targetNode) {
         edge.targetX = targetNode.x + targetNode.width / 2
-        edge.targetY = targetNode.y + targetNode.height / 2
+        edge.targetY = targetNode.y + (targetNode.height || 0) / 2
       }
 
       this.renderEdge(edge)
@@ -1040,7 +1043,7 @@ export class CanvasRenderer {
   private renderCardNode(node: DAGNodeCard, isSelected: boolean, isHovered: boolean): void {
     const { ctx } = this
     const {
-      x, y, width, height,
+      x, y, width,
       backgroundColor = '#ffffff',
       borderColor = '#d9d9d9',
       borderWidth = 1,
@@ -1056,6 +1059,59 @@ export class CanvasRenderer {
      let headerHeight = node.headerHeight || 0
      let footerHeight = node.footerHeight || 0
      const iconSize = node.icon ? (node.iconSize || 40) : 0
+     const avatarSize = node.avatar ? (node.avatarSize || 30) : 0
+
+     // Calculate header height based on content (especially for wrapped text)
+     let calculatedHeaderHeight = headerHeight
+     if (headerHeight > 0 && node.headerText) {
+       const headerFontSize = node.headerFontSize || 14
+       const headerLineHeight = headerFontSize * 1.2
+       const headerMaxTextWidth = width - padding * 2 - (node.avatar && node.avatarPosition === 'header-left' ? avatarSize + 8 : 0)
+
+       ctx.font = `bold ${headerFontSize}px system-ui, sans-serif`
+       const textLines = this.wrapTextToLines(ctx, node.headerText, headerMaxTextWidth)
+       const requiredHeaderHeight = textLines.length * headerLineHeight + padding
+       calculatedHeaderHeight = Math.max(calculatedHeaderHeight, requiredHeaderHeight)
+     }
+
+     // Calculate content height for auto-sizing
+     let calculatedContentHeight = padding * 2
+     if (calculatedHeaderHeight > 0) calculatedContentHeight += calculatedHeaderHeight + padding
+     if (iconSize > 0) calculatedContentHeight += iconSize + 8
+
+     // Calculate title height
+     if (node.title) {
+       ctx.font = `${node.titleFontWeight === 'bold' ? 'bold ' : ''}${node.titleFontSize || 14}px system-ui, sans-serif`
+       const titleLineHeight = node.titleFontSize || 14
+       const titleWidth = width - padding * 2 - (iconSize > 0 ? iconSize + 8 : 0)
+       const titleLines = this.wrapTextToLines(ctx, node.title, titleWidth)
+       calculatedContentHeight += titleLineHeight * titleLines.length + 6
+     }
+
+     // Calculate description height
+     if (node.description) {
+       const descLineHeight = node.descriptionFontSize || 12
+       const maxLines = node.descriptionMaxLines || 3
+       const descWidth = width - padding * 2 - (iconSize > 0 ? iconSize + 8 : 0)
+       ctx.font = `${descLineHeight}px system-ui, sans-serif`
+       const descLines = this.wrapTextToLines(ctx, node.description, descWidth)
+       const actualLines = Math.min(descLines.length, maxLines)
+       calculatedContentHeight += descLineHeight * actualLines + 8
+     }
+
+     // Calculate buttons height
+     if (node.buttons && node.buttons.length > 0) {
+       calculatedContentHeight += 8 + 28 + 8
+     }
+
+     // Add footer height
+    if (footerHeight > 0) calculatedContentHeight += footerHeight + padding
+
+    // Calculate total height (use calculated content height when height is not provided)
+    const calculatedHeight = node.height !== undefined ? Math.max(node.height, calculatedContentHeight) : calculatedContentHeight
+
+    // Update node height for external access (e.g., React component)
+    node.height = calculatedHeight
 
      // Store button bounds for hit testing
      node._buttonBounds = []
@@ -1068,12 +1124,12 @@ export class CanvasRenderer {
       ctx.shadowOffsetY = isSelected ? shadowOffsetY + 3 : shadowOffsetY
     }
 
-    // Draw main card background
+    // Draw main card background (fill only, no stroke yet)
     if (node.gradient) {
       const angle = (node.gradient.angle || 0) * Math.PI / 180
       const gradient = ctx.createLinearGradient(
         x, y,
-        x + width * Math.cos(angle), y + height * Math.sin(angle)
+        x + width * Math.cos(angle), y + calculatedHeight * Math.sin(angle)
       )
       gradient.addColorStop(0, node.gradient.start)
       gradient.addColorStop(1, node.gradient.end)
@@ -1082,35 +1138,31 @@ export class CanvasRenderer {
       ctx.fillStyle = isHovered ? (node.hoverBackgroundColor || backgroundColor) : backgroundColor
     }
 
-    ctx.strokeStyle = isSelected ? '#1890ff' : (isHovered ? (node.hoverBorderColor || '#40a9ff') : borderColor)
-    ctx.lineWidth = isSelected ? borderWidth + 2 : borderWidth
-
     ctx.beginPath()
     if (borderRadius > 0) {
-      ctx.roundRect(x, y, width, height, borderRadius)
+      ctx.roundRect(x, y, width, calculatedHeight, borderRadius)
     } else {
-      ctx.rect(x, y, width, height)
+      ctx.rect(x, y, width, calculatedHeight)
     }
     ctx.fill()
-    ctx.stroke()
     ctx.shadowBlur = 0
     ctx.shadowOffsetX = 0
     ctx.shadowOffsetY = 0
 
     // Draw header if exists
-    if (headerHeight > 0) {
+    if (calculatedHeaderHeight > 0) {
       ctx.beginPath()
       if (borderRadius > 0) {
-        ctx.roundRect(x, y, width, headerHeight, [borderRadius, borderRadius, 0, 0])
+        ctx.roundRect(x, y, width, calculatedHeaderHeight, [borderRadius, borderRadius, 0, 0])
       } else {
-        ctx.rect(x, y, width, headerHeight)
+        ctx.rect(x, y, width, calculatedHeaderHeight)
       }
 
       if (node.headerGradient) {
         const angle = (node.headerGradient.angle || 0) * Math.PI / 180
         const gradient = ctx.createLinearGradient(
           x, y,
-          x + width * Math.cos(angle), y + height * Math.sin(angle)
+          x + width * Math.cos(angle), y + calculatedHeight * Math.sin(angle)
         )
         gradient.addColorStop(0, node.headerGradient.start)
         gradient.addColorStop(1, node.headerGradient.end)
@@ -1120,32 +1172,87 @@ export class CanvasRenderer {
       }
       ctx.fill()
 
-      // Draw header text
-      if (node.headerText) {
-        ctx.font = `bold ${node.headerFontSize || 14}px system-ui, sans-serif`
-        ctx.fillStyle = node.headerTextColor || '#ffffff'
-        ctx.textAlign = 'left'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(node.headerText, x + padding, y + headerHeight / 2, width - padding * 2)
-      }
+      // Draw header elements: avatar (if left) -> title -> status
+      const fontSize = node.headerFontSize || 14
+      const lineHeight = fontSize * 1.2
+      const maxTextWidth = width - padding * 2 - (node.avatar && node.avatarPosition === 'header-left' ? avatarSize + 8 : 0)
+      let currentTextY = y + (calculatedHeaderHeight - lineHeight) / 2
+      let contentX = x + padding
 
-      // Draw status indicator in header
-      if (node.status) {
-        const statusX = x + padding
-        const statusY = y + headerHeight / 2
+      // Draw avatar on the left
+      if (node.avatar && node.avatarPosition === 'header-left') {
+        const avatarX = x + padding
+        const avatarY = y + (calculatedHeaderHeight - avatarSize) / 2
 
-        ctx.fillStyle = this.getStatusColor(node.status)
         ctx.beginPath()
-        ctx.arc(statusX, statusY, 4, 0, Math.PI * 2)
+        ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'
         ctx.fill()
 
-        if (node.statusText) {
-          ctx.font = '11px system-ui, sans-serif'
-          ctx.fillStyle = '#ffffff'
-          ctx.textAlign = 'left'
-          ctx.textBaseline = 'middle'
-          ctx.fillText(node.statusText, statusX + 12, statusY)
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2)
+        ctx.clip()
+        this.drawImage(node.avatar, avatarX, avatarY, avatarSize, avatarSize)
+        ctx.restore()
+
+        contentX = avatarX + avatarSize + 8
+      }
+
+      // Draw header text (title) with line wrapping
+      if (node.headerText) {
+        ctx.font = `bold ${fontSize}px system-ui, sans-serif`
+        ctx.fillStyle = node.headerTextColor || '#ffffff'
+        ctx.textAlign = 'left'
+        ctx.textBaseline = 'top'
+
+        // Wrap text into lines
+        const textLines = this.wrapTextToLines(ctx, node.headerText, maxTextWidth)
+        const maxLines = Math.floor(calculatedHeaderHeight / lineHeight)
+
+        // Draw title lines
+        for (let i = 0; i < Math.min(textLines.length, maxLines); i++) {
+          ctx.fillText(textLines[i], contentX, currentTextY)
+          currentTextY += lineHeight
         }
+
+        // Draw status indicator after title
+        if (node.status && textLines.length > 0) {
+          const lastLineWidth = ctx.measureText(textLines[textLines.length - 1]).width
+          const statusX = contentX + lastLineWidth + 12
+          const statusY = y + calculatedHeaderHeight / 2
+
+          ctx.fillStyle = this.getStatusColor(node.status)
+          ctx.beginPath()
+          ctx.arc(statusX, statusY, 4, 0, Math.PI * 2)
+          ctx.fill()
+
+          if (node.statusText) {
+            ctx.font = '11px system-ui, sans-serif'
+            ctx.fillStyle = '#ffffff'
+            ctx.textAlign = 'left'
+            ctx.textBaseline = 'middle'
+            ctx.fillText(node.statusText, statusX + 12, statusY)
+          }
+        }
+      }
+
+      // Draw avatar on the right
+      if (node.avatar && node.avatarPosition === 'header-right') {
+        const avatarX = x + width - avatarSize - padding
+        const avatarY = y + (calculatedHeaderHeight - avatarSize) / 2
+
+        ctx.beginPath()
+        ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'
+        ctx.fill()
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2)
+        ctx.clip()
+        this.drawImage(node.avatar, avatarX, avatarY, avatarSize, avatarSize)
+        ctx.restore()
       }
 
       // Draw badge in header
@@ -1153,7 +1260,7 @@ export class CanvasRenderer {
         const badgeWidth = node.badge.length * 7 + 14
         const badgeHeight = 18
         const badgeX = node.badgePosition === 'header-right' ? x + width - badgeWidth - padding : x + padding
-        const badgeY = y + (headerHeight - badgeHeight) / 2
+        const badgeY = y + (calculatedHeaderHeight - badgeHeight) / 2
 
         ctx.fillStyle = node.badgeBackgroundColor || '#ffffff'
         ctx.beginPath()
@@ -1171,7 +1278,7 @@ export class CanvasRenderer {
     // Draw icon if exists
     if (node.icon) {
       const iconX = node.iconPosition === 'right' ? x + width - iconSize - padding : x + padding
-      const iconY = y + headerHeight + padding
+      const iconY = y + calculatedHeaderHeight + padding
 
       this.drawImage(node.icon, iconX, iconY, iconSize, iconSize)
     }
@@ -1179,7 +1286,7 @@ export class CanvasRenderer {
     // Draw content area
     let contentX = node.icon ? (node.iconPosition === 'right' ? x + padding : x + padding + iconSize + 8) : x + padding
     let contentWidth = node.icon ? (width - iconSize - padding * 3) : (width - padding * 2)
-    let currentY = y + headerHeight + padding
+    let currentY = y + calculatedHeaderHeight + padding
 
     // Draw title
     if (node.title) {
@@ -1198,36 +1305,109 @@ export class CanvasRenderer {
       ctx.fillStyle = node.descriptionColor || '#8c8c8c'
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
-      this.wrapTextWithMaxLines(ctx, node.description, contentX, currentY, contentWidth, (node.descriptionFontSize || 12), maxLines)
-      currentY += (node.descriptionFontSize || 12) * maxLines + 8
+      const descLineHeight = (node.descriptionFontSize || 12) * 1.5
+      this.wrapTextWithMaxLines(ctx, node.description, contentX, currentY, contentWidth, descLineHeight, maxLines)
+      currentY += descLineHeight * maxLines + 8
     }
 
     // Draw buttons
     if (node.buttons && node.buttons.length > 0) {
-      let buttonY = currentY + 8
       const buttonHeight = 28
+      const buttonGap = 8
+      const buttonPaddingX = 12
 
-      node.buttons.forEach((button) => {
-        const btnPaddingX = button.paddingX || 12
-        const btnWidth = ctx.measureText(button.text).width + btnPaddingX * 2
-        const btnHeight = buttonHeight
+      // Separate buttons by position
+      const leftButtons = node.buttons.filter(b => b.position === 'left' || !b.position)
+      const centerButtons = node.buttons.filter(b => b.position === 'center')
+      const rightButtons = node.buttons.filter(b => b.position === 'right')
 
-        let btnX: number
-        if (button.position === 'right') {
-          btnX = x + width - btnWidth - padding
-        } else if (button.position === 'center') {
-          btnX = x + (width - btnWidth) / 2
-        } else {
-          btnX = contentX
-        }
+      // Calculate button widths
+      const buttonWidths = node.buttons.map(btn => ({
+        btn,
+        width: ctx.measureText(btn.text).width + buttonPaddingX * 2
+      }))
 
+      // Calculate total widths for each section
+      const centerTotalWidth = centerButtons.reduce((sum, btn) => {
+        const bw = buttonWidths.find(b => b.btn === btn)?.width || 0
+        return sum + bw + (sum > 0 ? buttonGap : 0)
+      }, 0)
+
+      const rightTotalWidth = rightButtons.reduce((sum, btn) => {
+        const bw = buttonWidths.find(b => b.btn === btn)?.width || 0
+        return sum + bw + (sum > 0 ? buttonGap : 0)
+      }, 0)
+
+      // Calculate available space and adjust
+      const availableWidth = width - padding * 2
+      let buttonY = currentY + 8
+
+      // Build button layouts
+      const buttonLayouts: Array<{ button: typeof node.buttons[0]; x: number; y: number; width: number; height: number }> = []
+
+      // Layout left buttons
+      let currentX = contentX
+      leftButtons.forEach(btn => {
+        const bw = buttonWidths.find(b => b.btn === btn)?.width || 0
+        buttonLayouts.push({ button: btn, x: currentX, y: buttonY, width: bw, height: buttonHeight })
+        currentX += bw + buttonGap
+      })
+
+      // Layout center buttons
+      const centerStartX = contentX + (availableWidth - centerTotalWidth) / 2
+      currentX = centerStartX
+      centerButtons.forEach(btn => {
+        const bw = buttonWidths.find(b => b.btn === btn)?.width || 0
+        buttonLayouts.push({ button: btn, x: currentX, y: buttonY, width: bw, height: buttonHeight })
+        currentX += bw + buttonGap
+      })
+
+      // Layout right buttons
+      const rightStartX = x + width - padding - rightTotalWidth
+      currentX = rightStartX
+      rightButtons.forEach(btn => {
+        const bw = buttonWidths.find(b => b.btn === btn)?.width || 0
+        buttonLayouts.push({ button: btn, x: currentX, y: buttonY, width: bw, height: buttonHeight })
+        currentX += bw + buttonGap
+      })
+
+      // If there's overlap, use simpler left-aligned layout
+      const hasOverlap = (() => {
+        const leftEnd = leftButtons.length > 0
+          ? buttonLayouts[leftButtons.length - 1].x + buttonLayouts[leftButtons.length - 1].width
+          : contentX
+        const centerStart = centerButtons.length > 0 ? centerStartX : -1
+        const centerEnd = centerButtons.length > 0
+          ? centerStartX + centerTotalWidth
+          : -1
+        const rightStart = rightButtons.length > 0 ? rightStartX : -1
+
+        return (centerStart >= 0 && leftEnd > centerStart) || (rightStart >= 0 && (centerEnd > rightStart || (centerEnd < 0 && leftEnd > rightStart)))
+      })()
+
+      if (hasOverlap) {
+        buttonLayouts.length = 0
+        currentX = contentX
+        node.buttons.forEach(btn => {
+          const bw = buttonWidths.find(b => b.btn === btn)?.width || 0
+          if (currentX + bw > x + width - padding) {
+            buttonY += buttonHeight + buttonGap
+            currentX = contentX
+          }
+          buttonLayouts.push({ button: btn, x: currentX, y: buttonY, width: bw, height: buttonHeight })
+          currentX += bw + buttonGap
+        })
+      }
+
+      // Draw buttons
+      buttonLayouts.forEach(({ button, x, y, width: btnWidth, height: btnHeight }) => {
         // Store button bounds for hit testing
         node._buttonBounds = node._buttonBounds || []
         node._buttonBounds.push({
           id: button.id,
           text: button.text,
-          x: btnX,
-          y: buttonY,
+          x,
+          y,
           width: btnWidth,
           height: btnHeight
         })
@@ -1248,33 +1428,58 @@ export class CanvasRenderer {
           ctx.globalAlpha = 0.5
         }
 
+        if (button.loading) {
+          ctx.globalAlpha = 0.7
+        }
+
         ctx.lineWidth = 1
         ctx.beginPath()
         const btnRadius = button.borderRadius || 4
         if (btnRadius > 0) {
-          ctx.roundRect(btnX, buttonY, btnWidth, btnHeight, btnRadius)
+          ctx.roundRect(x, y, btnWidth, btnHeight, btnRadius)
         } else {
-          ctx.rect(btnX, buttonY, btnWidth, btnHeight)
+          ctx.rect(x, y, btnWidth, btnHeight)
         }
         ctx.fill()
         ctx.stroke()
 
-        // Draw button text
-        ctx.font = `${button.fontWeight === 'bold' ? 'bold ' : ''}${button.fontSize || 12}px system-ui, sans-serif`
-        ctx.fillStyle = isButtonHovered ? (button.hoverTextColor || '#ffffff') : (button.textColor || '#ffffff')
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(button.text, btnX + btnWidth / 2, buttonY + btnHeight / 2)
+        // Draw loading indicator or button text
+        if (button.loading) {
+          const centerX = x + btnWidth / 2
+          const centerY = y + btnHeight / 2
+          const radius = Math.min(btnWidth, btnHeight) / 4
+
+          ctx.strokeStyle = '#ffffff'
+          ctx.lineWidth = 2
+          ctx.lineCap = 'round'
+          ctx.beginPath()
+          ctx.arc(centerX, centerY, radius, 0, Math.PI * 1.5)
+          ctx.stroke()
+        } else {
+          ctx.font = `${button.fontWeight === 'bold' ? 'bold ' : ''}${button.fontSize || 12}px system-ui, sans-serif`
+          ctx.fillStyle = isButtonHovered ? (button.hoverTextColor || '#ffffff') : (button.textColor || '#ffffff')
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(button.text, x + btnWidth / 2, y + btnHeight / 2)
+        }
 
         ctx.globalAlpha = 1
-
-        buttonY += btnHeight + (button.marginTop || 8)
       })
     }
 
     // Draw footer if exists
     if (footerHeight > 0 && node.footerText) {
-      const footerY = y + height - footerHeight
+      const footerY = y + calculatedHeight - footerHeight
+
+      // Use clip to respect border radius
+      ctx.save()
+      ctx.beginPath()
+      if (borderRadius > 0) {
+        ctx.roundRect(x, footerY, width, footerHeight, [0, 0, borderRadius, borderRadius])
+      } else {
+        ctx.rect(x, footerY, width, footerHeight)
+      }
+      ctx.clip()
 
       ctx.fillStyle = node.footerBackgroundColor || '#f5f5f5'
       ctx.fillRect(x, footerY, width, footerHeight)
@@ -1284,7 +1489,21 @@ export class CanvasRenderer {
       ctx.textAlign = 'left'
       ctx.textBaseline = 'middle'
       ctx.fillText(node.footerText, x + padding, footerY + footerHeight / 2, width - padding * 2)
+
+      ctx.restore()
     }
+
+    // Draw card border (after all content, so it's on top)
+    ctx.strokeStyle = isSelected ? '#1890ff' : (isHovered ? (node.hoverBorderColor || '#40a9ff') : borderColor)
+    ctx.lineWidth = isSelected ? borderWidth + 2 : borderWidth
+
+    ctx.beginPath()
+    if (borderRadius > 0) {
+      ctx.roundRect(x, y, width, calculatedHeight, borderRadius)
+    } else {
+      ctx.rect(x, y, width, calculatedHeight)
+    }
+    ctx.stroke()
 
     // Draw label at bottom
     if (node.label) {
@@ -1292,36 +1511,83 @@ export class CanvasRenderer {
       ctx.fillStyle = node.labelColor || '#595959'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'bottom'
-      ctx.fillText(node.label, x + width / 2, y + height - 4)
+      ctx.fillText(node.label, x + width / 2, y + calculatedHeight - 4)
     }
   }
 
   private wrapTextWithMaxLines(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines: number): void {
-    const words = text.split(' ')
-    let line = ''
-    let currentY = y
-    let lineCount = 0
+    const chars = Array.from(text)
+    const charWidths: number[] = []
+    
+    for (const char of chars) {
+      const width = ctx.measureText(char).width
+      charWidths.push(width)
+    }
 
-    for (let n = 0; n < words.length; n++) {
-      const testLine = line + words[n] + ' '
-      const metrics = ctx.measureText(testLine)
-      if (metrics.width > maxWidth && n > 0) {
-        if (lineCount < maxLines - 1) {
-          ctx.fillText(line.trim(), x, currentY)
-          line = words[n] + ' '
-          currentY += lineHeight
-          lineCount++
-        } else {
-          ctx.fillText(line.trim() + '...', x, currentY)
+    let currentY = y
+    let lineStart = 0
+    let lineWidth = 0
+
+    for (let i = 0; i < chars.length; i++) {
+      const charWidth = charWidths[i]
+
+      if (lineWidth + charWidth > maxWidth && lineWidth > 0) {
+        const lineText = chars.slice(lineStart, i).join('')
+        ctx.fillText(lineText, x, currentY)
+        currentY += lineHeight
+        lineStart = i
+        lineWidth = charWidth
+
+        if (currentY > y + lineHeight * (maxLines - 1)) {
+          const remainingText = chars.slice(lineStart).join('')
+          let truncated = remainingText
+          while (ctx.measureText(truncated + '...').width > maxWidth && truncated.length > 0) {
+            truncated = truncated.slice(0, -1)
+          }
+          ctx.fillText(truncated + '...', x, currentY)
           return
         }
       } else {
-        line = testLine
+        lineWidth += charWidth
       }
     }
-    if (lineCount < maxLines) {
-      ctx.fillText(line.trim(), x, currentY)
+
+    if (lineStart < chars.length) {
+      const remainingText = chars.slice(lineStart).join('')
+      ctx.fillText(remainingText, x, currentY)
     }
+  }
+
+  private wrapTextToLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+    const chars = Array.from(text)
+    const charWidths: number[] = []
+    
+    for (const char of chars) {
+      const width = ctx.measureText(char).width
+      charWidths.push(width)
+    }
+
+    const lines: string[] = []
+    let lineStart = 0
+    let lineWidth = 0
+
+    for (let i = 0; i < chars.length; i++) {
+      const charWidth = charWidths[i]
+
+      if (lineWidth + charWidth > maxWidth && lineWidth > 0) {
+        lines.push(chars.slice(lineStart, i).join(''))
+        lineStart = i
+        lineWidth = charWidth
+      } else {
+        lineWidth += charWidth
+      }
+    }
+
+    if (lineStart < chars.length) {
+      lines.push(chars.slice(lineStart).join(''))
+    }
+
+    return lines
   }
 
   private getButtonAtPosition(node: DAGNodeCard, worldX: number, worldY: number): CardButton | null {
@@ -1352,22 +1618,36 @@ export class CanvasRenderer {
   }
 
   private wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number): void {
-    const words = text.split(' ')
-    let line = ''
-    let currentY = y
+    const chars = Array.from(text)
+    const charWidths: number[] = []
+    
+    for (const char of chars) {
+      const width = ctx.measureText(char).width
+      charWidths.push(width)
+    }
 
-    for (let n = 0; n < words.length; n++) {
-      const testLine = line + words[n] + ' '
-      const metrics = ctx.measureText(testLine)
-      if (metrics.width > maxWidth && n > 0) {
-        ctx.fillText(line.trim(), x, currentY)
-        line = words[n] + ' '
+    let currentY = y
+    let lineStart = 0
+    let lineWidth = 0
+
+    for (let i = 0; i < chars.length; i++) {
+      const charWidth = charWidths[i]
+
+      if (lineWidth + charWidth > maxWidth && lineWidth > 0) {
+        const lineText = chars.slice(lineStart, i).join('')
+        ctx.fillText(lineText, x, currentY)
         currentY += lineHeight
+        lineStart = i
+        lineWidth = charWidth
       } else {
-        line = testLine
+        lineWidth += charWidth
       }
     }
-    ctx.fillText(line.trim(), x, currentY)
+
+    if (lineStart < chars.length) {
+      const remainingText = chars.slice(lineStart).join('')
+      ctx.fillText(remainingText, x, currentY)
+    }
   }
 
   private renderEdge(edge: DAGEdge): void {
@@ -1440,13 +1720,46 @@ export class CanvasRenderer {
 
   private drawImage(src: string, x: number, y: number, w: number, h: number): void {
     const { ctx } = this
-    const img = new Image()
-    img.src = src
-    if (img.complete) {
-      ctx.drawImage(img, x, y, w, h)
-    } else {
-      img.onload = () => ctx.drawImage(img, x, y, w, h)
+
+    // Check if image is already cached
+    if (this.imageCache.has(src)) {
+      const img = this.imageCache.get(src)!
+      if (img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, x, y, w, h)
+      }
+      return
     }
+
+    // Check if image is currently loading
+    if (this.imageLoadCallbacks.has(src)) {
+      // Add callback to draw when loaded
+      this.imageLoadCallbacks.get(src)!.push(() => {
+        const img = this.imageCache.get(src)!
+        ctx.drawImage(img, x, y, w, h)
+      })
+      return
+    }
+
+    // Start loading image
+    const img = new Image()
+    this.imageLoadCallbacks.set(src, [])
+
+    img.onload = () => {
+      this.imageCache.set(src, img)
+      ctx.drawImage(img, x, y, w, h)
+
+      // Call all pending callbacks
+      const callbacks = this.imageLoadCallbacks.get(src) || []
+      callbacks.forEach(cb => cb())
+      this.imageLoadCallbacks.delete(src)
+    }
+
+    img.onerror = () => {
+      // Remove from callbacks on error to prevent memory leak
+      this.imageLoadCallbacks.delete(src)
+    }
+
+    img.src = src
   }
 
   getViewport(): ViewportState {

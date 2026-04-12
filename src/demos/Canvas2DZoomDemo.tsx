@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { CanvasRenderer } from './renderer/CanvasRenderer'
-import type { ViewportState } from './renderer/CanvasRenderer'
-import type { DAGNode, DAGEdge } from './core/types'
+import { CanvasRenderer } from '../renderer/CanvasRenderer'
+import type { ViewportState } from '../renderer/CanvasRenderer'
+import type { DAGNode, DAGEdge } from '../core/types'
 
 const largeGraphData = {
   name: 'Large Network Topology',
@@ -90,7 +90,7 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
       },
       onNodeDoubleClick: (node) => {
         console.log('Node double-clicked:', node.label || node.id)
-        renderer.panTo(node.x + node.width / 2, node.y + node.height / 2)
+        renderer.panTo(node.x + node.width / 2, node.y + (node.height || 0) / 2)
       },
       onNodeDelete: (node) => {
         console.log('Node deleted:', node.label || node.id)

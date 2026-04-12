@@ -67,7 +67,7 @@ export class ImageExporter {
         minX = Math.min(minX, node.x)
         minY = Math.min(minY, node.y)
         maxX = Math.max(maxX, node.x + node.width)
-        maxY = Math.max(maxY, node.y + node.height)
+        maxY = Math.max(maxY, node.y + (node.height || 0))
       })
       
       const width = maxX - minX + padding * 2
@@ -107,7 +107,7 @@ export class ImageExporter {
       minX = Math.min(minX, node.x)
       minY = Math.min(minY, node.y)
       maxX = Math.max(maxX, node.x + node.width)
-      maxY = Math.max(maxY, node.y + node.height)
+      maxY = Math.max(maxY, node.y + (node.height || 0))
     })
 
     if (nodes.length === 0) {
@@ -160,7 +160,7 @@ export class ImageExporter {
       minX = Math.min(minX, node.x)
       minY = Math.min(minY, node.y)
       maxX = Math.max(maxX, node.x + node.width)
-      maxY = Math.max(maxY, node.y + node.height)
+      maxY = Math.max(maxY, node.y + (node.height || 0))
     })
 
     if (nodes.length === 0) {
@@ -258,7 +258,7 @@ export class ImageExporter {
         ctx.fillText(
           node.label,
           node.x + node.width / 2,
-          node.y + node.height / 2
+          node.y + (node.height || 0) / 2
         )
       }
 

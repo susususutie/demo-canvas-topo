@@ -1,11 +1,7 @@
 import { useState } from 'react'
 import { Menu } from 'antd'
 import type { MenuProps } from 'antd'
-import Canvas2DDemo from './Canvas2DDemo'
-import Canvas2DZoomDemo from './Canvas2DZoomDemo'
-import NodeTypesDemo from './NodeTypesDemo'
-import ComplexCardsDemo from './ComplexCardsDemo'
-import ThreeDDemo from './ThreeDDemo'
+import { Canvas2DDemo, Canvas2DZoomDemo, NodeTypesDemo, ComplexCardsDemo } from './demos'
 
 type MenuItem = Required<MenuProps>['items'][number]
 
@@ -38,7 +34,11 @@ function App() {
         {currentDemo === '2d-zoom' && <Canvas2DZoomDemo />}
         {currentDemo === 'node-types' && <NodeTypesDemo />}
         {currentDemo === 'complex-cards' && <ComplexCardsDemo />}
-        {currentDemo === '3d' && <ThreeDDemo />}
+        {currentDemo === '3d' && (
+          <div style={{ padding: 24, color: '#666' }}>
+            3D 演示（Three.js）开发中...
+          </div>
+        )}
       </div>
     </div>
   )
