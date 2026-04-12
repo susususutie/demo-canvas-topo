@@ -1,6 +1,10 @@
 import { DAGModel } from './DAGModel'
 import type { DAGNode, Position, LayoutConfig } from './types'
 import { DAGEventBus } from '../events/DAGEvent'
+import { getNodeDefaultSize, getLayoutConfig } from '../config'
+import { createLogger } from '../services/LoggerService'
+
+const logger = createLogger('LayoutEngine')
 
 type NodeItem = { id: string; type?: string; data?: any }
 type GItem = NodeItem[][]
@@ -65,8 +69,9 @@ function layoutChain(nodes: InnerItems, cfg: LayoutCfg): InnerItems {
         row.forEach((node, nodeIndex) => {
           node.shape.x = pointTopLeft[0] + cfg.gapH / 2 + nodeIndex * cfg.gapH
           node.shape.y = rowY
-          node.shape.width = { circle: 50, single: 72, double: 90, add: 32 }[node.type ?? 'single'] || 20
-          node.shape.height = { circle: 50, single: 72, double: 72, add: 32 }[node.type ?? 'single'] || 20
+          const size = getNodeDefaultSize(node.type ?? 'single')
+          node.shape.width = size.width
+          node.shape.height = size.height
         })
       })
 
@@ -79,8 +84,9 @@ function layoutChain(nodes: InnerItems, cfg: LayoutCfg): InnerItems {
       const node = item
       node.shape.x = lastX + cfg.gapH
       node.shape.y = cfg.startY
-      node.shape.width = { circle: 50, single: 72, double: 90, add: 32 }[node.type ?? 'single'] || 20
-      node.shape.height = { circle: 50, single: 72, double: 72, add: 32 }[node.type ?? 'single'] || 20
+      const size = getNodeDefaultSize(node.type ?? 'single')
+      node.shape.width = size.width
+      node.shape.height = size.height
       lastX = node.shape.x
     }
   })
@@ -98,17 +104,17 @@ export class LayoutEngine {
   private model: DAGModel
   private eventBus: DAGEventBus
   private config: LayoutConfig
-  private layoutLogs: Array<{ timestamp: number; action: string; data: any }> = []
 
   constructor(model: DAGModel, eventBus: DAGEventBus, config?: Partial<LayoutConfig>) {
     this.model = model
     this.eventBus = eventBus
+    const layoutConfig = getLayoutConfig()
     this.config = {
-      direction: config?.direction || 'horizontal',
-      nodeSpacing: config?.nodeSpacing || { x: 100, y: 80 },
-      layerSpacing: config?.layerSpacing || 120,
-      startX: config?.startX ?? 50,
-      startY: config?.startY ?? 50,
+      direction: config?.direction || layoutConfig.direction,
+      nodeSpacing: config?.nodeSpacing || { ...layoutConfig.nodeSpacing },
+      layerSpacing: config?.layerSpacing || layoutConfig.layerSpacing,
+      startX: config?.startX ?? layoutConfig.startX,
+      startY: config?.startY ?? layoutConfig.startY,
     }
   }
 
@@ -313,22 +319,16 @@ export class LayoutEngine {
     return { chains, parallelGroups }
   }
 
-  log(action: string, data: any): void {
-    const logEntry = {
-      timestamp: Date.now(),
-      action,
-      data,
-    }
-    this.layoutLogs.push(logEntry)
-    console.log(`[LayoutEngine] ${action}:`, data)
+  log(action: string, data: unknown): void {
+    logger.log(action, data)
   }
 
-  getLogs(): Array<{ timestamp: number; action: string; data: any }> {
-    return [...this.layoutLogs]
+  getLogs() {
+    return logger.getLogs()
   }
 
   clearLogs(): void {
-    this.layoutLogs = []
+    logger.clearLogs()
   }
 
   setConfig(config: Partial<LayoutConfig>): void {

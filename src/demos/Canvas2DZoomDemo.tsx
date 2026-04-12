@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { CanvasRenderer } from '../renderer/CanvasRenderer'
-import type { ViewportState } from '../renderer/CanvasRenderer'
+import { useEffect, useState } from 'react'
+import { useDAGCanvas } from './useDAGCanvas'
 import type { DAGNode, DAGEdge } from '../core/types'
 
 const largeGraphData = {
@@ -53,82 +52,84 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
   height: number
   showControls?: boolean
 }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const rendererRef = useRef<CanvasRenderer | null>(null)
-  const [viewport, setViewport] = useState<ViewportState>({ scale: 1, offsetX: 0, offsetY: 0 })
-  const [selectedNode, setSelectedNode] = useState<DAGNode | null>(null)
   const [nodes, setNodes] = useState<DAGNode[]>(data.nodes)
   const [edges, setEdges] = useState<DAGEdge[]>(data.edges)
 
+  // 使用核心架构的 Hook
+  const {
+    containerRef,
+    eventBus,
+    viewport,
+    selectedNode,
+    setData,
+    deleteNode,
+    zoomIn,
+    zoomOut,
+    fitToContent,
+    resetZoom,
+    panTo,
+  } = useDAGCanvas({
+    width,
+    height,
+    background: '#fafafa',
+    enableZoom: true,
+    enableMinimap: true,
+    minZoom: 0.1,
+    maxZoom: 5,
+    zoomSpeed: 0.15,
+  })
+
+  // 监听数据变化
   useEffect(() => {
     setNodes(data.nodes)
     setEdges(data.edges)
   }, [data.nodes, data.edges])
 
+  // 监听 EventBus 事件
   useEffect(() => {
-    if (!containerRef.current) return
+    if (!eventBus) return
 
-    const container = containerRef.current
-    container.style.position = 'relative'
+    const unsubscribers: Array<() => void> = []
 
-    const renderer = new CanvasRenderer(container, {
-      width,
-      height,
-      background: '#fafafa',
-      enableZoom: true,
-      enableMinimap: true,
-      minZoom: 0.1,
-      maxZoom: 5,
-      zoomSpeed: 0.15,
-    })
+    // 节点点击事件
+    unsubscribers.push(
+      eventBus.on('node:click', (data) => {
+        console.log('Node clicked:', data.node.label || data.node.id)
+      })
+    )
 
-    rendererRef.current = renderer
+    // 节点双击事件
+    unsubscribers.push(
+      eventBus.on('node:dblclick', (data) => {
+        console.log('Node double-clicked:', data.node.label || data.node.id)
+        panTo(data.node.x + data.node.width / 2, data.node.y + (data.node.height || 0) / 2)
+      })
+    )
 
-    renderer.setCallbacks({
-      onNodeClick: (node) => {
-        console.log('Node clicked:', node.label || node.id)
-      },
-      onNodeDoubleClick: (node) => {
-        console.log('Node double-clicked:', node.label || node.id)
-        renderer.panTo(node.x + node.width / 2, node.y + (node.height || 0) / 2)
-      },
-      onNodeDelete: (node) => {
-        console.log('Node deleted:', node.label || node.id)
-        setNodes(prev => prev.filter(n => n.id !== node.id))
-        setEdges(prev => prev.filter(e => e.source !== node.id && e.target !== node.id))
-        setSelectedNode(null)
-      },
-      onSelectionChange: (node) => {
-        setSelectedNode(node)
-      },
-      onViewportChange: (vp) => {
-        setViewport(vp)
-      },
-    })
-
-    renderer.render(nodes, edges)
+    // 节点删除请求事件
+    unsubscribers.push(
+      eventBus.on('node:delete:request', (data) => {
+        console.log('Node deleted:', data.node.label || data.node.id)
+        setNodes(prev => prev.filter(n => n.id !== data.node.id))
+        setEdges(prev => prev.filter(e => e.source !== data.node.id && e.target !== data.node.id))
+      })
+    )
 
     return () => {
-      renderer.destroy()
-      rendererRef.current = null
+      unsubscribers.forEach(unsub => unsub())
     }
-  }, [width, height])
+  }, [eventBus, panTo])
 
+  // 当数据变化时更新
   useEffect(() => {
-    if (rendererRef.current) {
-      rendererRef.current.render(nodes, edges)
-    }
-  }, [nodes, edges])
+    setData(nodes, edges)
+  }, [nodes, edges, setData])
 
-  const handleZoomIn = () => rendererRef.current?.zoomIn()
-  const handleZoomOut = () => rendererRef.current?.zoomOut()
-  const handleFitToContent = () => rendererRef.current?.fitToContent()
-  const handleResetZoom = () => rendererRef.current?.resetZoom()
   const handleDelete = () => {
     if (selectedNode) {
+      deleteNode(selectedNode.id)
       setNodes(prev => prev.filter(n => n.id !== selectedNode.id))
       setEdges(prev => prev.filter(e => e.source !== selectedNode.id && e.target !== selectedNode.id))
-      setSelectedNode(null)
     }
   }
 
@@ -160,7 +161,7 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
             }}
           >
             <button
-              onClick={handleZoomIn}
+              onClick={zoomIn}
               style={{
                 padding: '4px 12px',
                 background: '#1890ff',
@@ -174,7 +175,7 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
               放大
             </button>
             <button
-              onClick={handleZoomOut}
+              onClick={zoomOut}
               style={{
                 padding: '4px 12px',
                 background: '#1890ff',
@@ -188,7 +189,7 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
               缩小
             </button>
             <button
-              onClick={handleFitToContent}
+              onClick={fitToContent}
               style={{
                 padding: '4px 12px',
                 background: '#52c41a',
@@ -202,7 +203,7 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
               适应内容
             </button>
             <button
-              onClick={handleResetZoom}
+              onClick={resetZoom}
               style={{
                 padding: '4px 12px',
                 background: '#722ed1',

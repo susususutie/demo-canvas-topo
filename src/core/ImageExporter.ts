@@ -1,11 +1,13 @@
 import type { DAGNode, DAGEdge, ImageExportConfig } from './types'
 import { DAGModel } from './DAGModel'
 import { DAGEventBus } from '../events/DAGEvent'
+import { createLogger } from '../services/LoggerService'
+
+const logger = createLogger('ImageExporter')
 
 export class ImageExporter {
   private model: DAGModel
   private eventBus: DAGEventBus
-  private exportLogs: Array<{ timestamp: number; action: string; data: any }> = []
 
   constructor(model: DAGModel, eventBus: DAGEventBus) {
     this.model = model
@@ -306,22 +308,16 @@ export class ImageExporter {
     })
   }
 
-  log(action: string, data: any): void {
-    const logEntry = {
-      timestamp: Date.now(),
-      action,
-      data,
-    }
-    this.exportLogs.push(logEntry)
-    console.log(`[ImageExporter] ${action}:`, data)
+  log(action: string, data: unknown): void {
+    logger.log(action, data)
   }
 
-  getLogs(): Array<{ timestamp: number; action: string; data: any }> {
-    return [...this.exportLogs]
+  getLogs() {
+    return logger.getLogs()
   }
 
   clearLogs(): void {
-    this.exportLogs = []
+    logger.clearLogs()
   }
 }
 

@@ -10,14 +10,14 @@ const myJsTsRules = {
   'arrow-body-style': ['warn', 'as-needed'],
   semi: ['warn', 'never', { beforeStatementContinuationChars: 'always' }],
   quotes: ['warn', 'single'],
-  'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+  'no-unused-vars': 'off', // 禁用 JS 规则，使用 TypeScript 规则
   'comma-spacing': 'warn',
   'comma-dangle': ['warn', 'only-multiline'],
 }
 
 export default [
   {
-    ignores: [],
+    ignores: ['dist/**'],
   },
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],
@@ -41,7 +41,7 @@ export default [
       // 此处禁用了eslint的`no-loss-of-precision`与`no-unused-vars`rules, 增加了一些`@typescript-eslint`开头的rules
       ...ts.configs['recommended'].rules,
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
       ...myJsTsRules,
     },
   },

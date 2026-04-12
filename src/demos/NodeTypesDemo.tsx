@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { CanvasRenderer } from '../renderer/CanvasRenderer'
-import type { ViewportState } from '../renderer/CanvasRenderer'
+import { useEffect } from 'react'
+import { useDAGCanvas } from './useDAGCanvas'
 import type { DAGNode, DAGEdge } from '../core/types'
 
 const allNodeTypesData = {
@@ -49,53 +48,59 @@ function NodeTypesCanvas({ data, width, height }: {
   width: number
   height: number
 }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const rendererRef = useRef<CanvasRenderer | null>(null)
-  const [viewport, setViewport] = useState<ViewportState>({ scale: 1, offsetX: 0, offsetY: 0 })
-  const [selectedNode, setSelectedNode] = useState<DAGNode | null>(null)
+  // 使用核心架构的 Hook
+  const {
+    containerRef,
+    eventBus,
+    viewport,
+    selectedNode,
+    setData,
+    zoomIn,
+    zoomOut,
+    fitToContent,
+    resetZoom,
+    panTo,
+  } = useDAGCanvas({
+    width,
+    height,
+    background: '#fafafa',
+    enableZoom: true,
+    enableMinimap: true,
+    minZoom: 0.3,
+    maxZoom: 3,
+    zoomSpeed: 0.15,
+  })
 
+  // 监听 EventBus 事件
   useEffect(() => {
-    if (!containerRef.current) return
+    if (!eventBus) return
 
-    const container = containerRef.current
-    container.style.position = 'relative'
+    const unsubscribers: Array<() => void> = []
 
-    const renderer = new CanvasRenderer(container, {
-      width,
-      height,
-      background: '#fafafa',
-      enableZoom: true,
-      enableMinimap: true,
-      minZoom: 0.3,
-      maxZoom: 3,
-      zoomSpeed: 0.15,
-    })
+    // 节点点击事件
+    unsubscribers.push(
+      eventBus.on('node:click', (data) => {
+        console.log('Node clicked:', data.node.label || data.node.id)
+      })
+    )
 
-    rendererRef.current = renderer
-
-    renderer.setCallbacks({
-      onNodeClick: (node) => {
-        console.log('Node clicked:', node.label || node.id)
-      },
-      onNodeDoubleClick: (node) => {
-        console.log('Node double-clicked:', node.label || node.id)
-        renderer.panTo(node.x + node.width / 2, node.y + (node.height || 0) / 2)
-      },
-      onSelectionChange: (node) => {
-        setSelectedNode(node)
-      },
-      onViewportChange: (vp) => {
-        setViewport(vp)
-      },
-    })
-
-    renderer.render(data.nodes, data.edges)
+    // 节点双击事件
+    unsubscribers.push(
+      eventBus.on('node:dblclick', (data) => {
+        console.log('Node double-clicked:', data.node.label || data.node.id)
+        panTo(data.node.x + data.node.width / 2, data.node.y + (data.node.height || 0) / 2)
+      })
+    )
 
     return () => {
-      renderer.destroy()
-      rendererRef.current = null
+      unsubscribers.forEach(unsub => unsub())
     }
-  }, [width, height, data.nodes, data.edges])
+  }, [eventBus, panTo])
+
+  // 设置数据
+  useEffect(() => {
+    setData(data.nodes, data.edges)
+  }, [data.nodes, data.edges, setData])
 
   return (
     <div>
@@ -122,7 +127,7 @@ function NodeTypesCanvas({ data, width, height }: {
         }}
       >
         <button
-          onClick={() => rendererRef.current?.zoomIn()}
+          onClick={zoomIn}
           style={{
             padding: '4px 12px',
             background: '#1890ff',
@@ -136,7 +141,7 @@ function NodeTypesCanvas({ data, width, height }: {
           放大
         </button>
         <button
-          onClick={() => rendererRef.current?.zoomOut()}
+          onClick={zoomOut}
           style={{
             padding: '4px 12px',
             background: '#1890ff',
@@ -150,7 +155,7 @@ function NodeTypesCanvas({ data, width, height }: {
           缩小
         </button>
         <button
-          onClick={() => rendererRef.current?.fitToContent()}
+          onClick={fitToContent}
           style={{
             padding: '4px 12px',
             background: '#52c41a',
@@ -164,7 +169,7 @@ function NodeTypesCanvas({ data, width, height }: {
           适应内容
         </button>
         <button
-          onClick={() => rendererRef.current?.resetZoom()}
+          onClick={resetZoom}
           style={{
             padding: '4px 12px',
             background: '#722ed1',

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { CanvasRenderer } from '../renderer/CanvasRenderer'
+import { useEffect, useState } from 'react'
+import { useDAGCanvas } from './useDAGCanvas'
 import type { DAGNode, DAGEdge } from '../core/types'
 
 const example1Data = {
@@ -107,52 +107,66 @@ const example5Data = {
 const examples = [example1Data, example2Data, example3Data, example4Data, example5Data]
 
 export default function Canvas2DDemo() {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const rendererRef = useRef<CanvasRenderer | null>(null)
   const [currentExample, setCurrentExample] = useState(0)
   const [selectedNodeInfo, setSelectedNodeInfo] = useState<string>('')
 
+  // 使用核心架构的 Hook
+  const {
+    containerRef,
+    eventBus,
+    setData,
+  } = useDAGCanvas({
+    width: 800,
+    height: 500,
+    background: '#fafafa',
+    enableZoom: false,
+    enableMinimap: false,
+  })
+
+  // 监听 EventBus 事件（使用统一事件系统）
   useEffect(() => {
-    if (!containerRef.current) return
+    if (!eventBus) return
 
-    const container = containerRef.current
-    const renderer = new CanvasRenderer(container, {
-      width: 800,
-      height: 500,
-      background: '#fafafa',
-      enableZoom: false,
-    })
+    const unsubscribers: Array<() => void> = []
 
-    rendererRef.current = renderer
+    // 节点点击事件
+    unsubscribers.push(
+      eventBus.on('node:click', (data) => {
+        setSelectedNodeInfo(`Clicked: ${data.node.label || data.node.id} (${data.node.type})`)
+      })
+    )
 
-    renderer.setCallbacks({
-      onNodeClick: (node) => {
-        setSelectedNodeInfo(`Clicked: ${node.label} (${node.type})`)
-      },
-      onNodeDelete: (node) => {
-        setSelectedNodeInfo(`Deleted: ${node.label}`)
-      },
-      onSelectionChange: (node) => {
-        if (node) {
-          setSelectedNodeInfo(`Selected: ${node.label}`)
-        } else {
-          setSelectedNodeInfo('')
-        }
-      },
-    })
+    // 节点选择事件
+    unsubscribers.push(
+      eventBus.on('node:select', (data) => {
+        setSelectedNodeInfo(`Selected: ${data.node.label || data.node.id}`)
+      })
+    )
+
+    // 节点取消选择事件
+    unsubscribers.push(
+      eventBus.on('node:unselect', () => {
+        setSelectedNodeInfo('')
+      })
+    )
+
+    // 节点删除请求事件
+    unsubscribers.push(
+      eventBus.on('node:delete:request', (data) => {
+        setSelectedNodeInfo(`Delete requested: ${data.node.label || data.node.id}`)
+      })
+    )
 
     return () => {
-      renderer.destroy()
+      unsubscribers.forEach(unsub => unsub())
     }
-  }, [])
+  }, [eventBus])
 
+  // 当示例数据变化时，更新数据
   useEffect(() => {
-    const renderer = rendererRef.current
-    if (!renderer) return
-
     const example = examples[currentExample]
-    renderer.render(example.nodes as DAGNode[], example.edges as DAGEdge[])
-  }, [currentExample])
+    setData(example.nodes as DAGNode[], example.edges as DAGEdge[])
+  }, [currentExample, setData])
 
   const handleExampleChange = (index: number) => {
     setCurrentExample(index)

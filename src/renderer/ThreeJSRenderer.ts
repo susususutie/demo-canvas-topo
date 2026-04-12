@@ -1,7 +1,13 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { DAGNode, DAGEdge, DAGNodeCube, DAGNodeCylinder, DAGNodeSphere, DAGNodePolyhedron } from '../core/types'
+import { DAGEventBus, type Position } from '../events/DAGEvent'
+import type { IDynamicRenderer, IRendererCapabilities } from './interfaces'
 
+/**
+ * Three.js 3D 渲染器配置
+ * @deprecated 请使用 IThreeJSRendererConfig 替代
+ */
 export interface ThreeJSRendererConfig {
   width: number
   height: number
@@ -10,6 +16,10 @@ export interface ThreeJSRendererConfig {
   enableOrbitControls?: boolean
 }
 
+/**
+ * @deprecated 使用 EventBus 替代。将在下个版本移除。
+ * 请在构造函数中传入 eventBus 实例，通过事件监听处理交互。
+ */
 export interface ThreeJSInteractionCallbacks {
   onNodeClick?: (_node: DAGNode, _event: MouseEvent) => void
   onNodeDoubleClick?: (_node: DAGNode, _event: MouseEvent) => void
@@ -17,7 +27,11 @@ export interface ThreeJSInteractionCallbacks {
   onSelectionChange?: (_selectedNode: DAGNode | null) => void
 }
 
-export class ThreeJSRenderer {
+/**
+ * Three.js 3D 渲染器
+ * 实现 IDynamicRenderer 接口，支持动态节点操作
+ */
+export class ThreeJSRenderer implements IDynamicRenderer {
   private config: ThreeJSRendererConfig
   private scene: THREE.Scene
   private camera: THREE.PerspectiveCamera
@@ -35,14 +49,19 @@ export class ThreeJSRenderer {
 
   private raycaster = new THREE.Raycaster()
   private mouse = new THREE.Vector2()
+
+  /** @deprecated 使用 eventBus 替代 */
   private callbacks: ThreeJSInteractionCallbacks = {}
+
+  /** 事件总线实例 */
+  private eventBus: DAGEventBus | null = null
 
   private animationId: number | null = null
   private isDragging = false
   private dragStartPosition = { x: 0, y: 0 }
   private dragNodeStartPosition = { x: 0, y: 0, z: 0 }
 
-  constructor(container: HTMLElement, config: ThreeJSRendererConfig) {
+  constructor(container: HTMLElement, config: ThreeJSRendererConfig, eventBus?: DAGEventBus) {
     this.config = config
 
     this.scene = new THREE.Scene()
@@ -69,9 +88,48 @@ export class ThreeJSRenderer {
       this.controls.dampingFactor = 0.05
     }
 
+    this.eventBus = eventBus || null
+
     this.setupLighting()
     this.setupEventListeners()
     this.startAnimation()
+  }
+
+  /**
+   * 创建 Position 对象（用于事件发送）
+   */
+  private createPosition(screenX: number, screenY: number, canvasX: number, canvasY: number): Position {
+    return {
+      x: screenX,
+      y: screenY,
+      canvasX,
+      canvasY,
+    }
+  }
+
+  /**
+   * 发送节点事件
+   */
+  private emitNodeEvent(eventName: 'node:click' | 'node:dblclick' | 'node:drag:start' | 'node:drag' | 'node:drag:end' | 'node:select' | 'node:unselect' | 'node:delete:request' | 'node:mouseenter' | 'node:mouseleave', node: DAGNode, position: Position): void {
+    if (this.eventBus) {
+      this.eventBus.emit(eventName, {
+        node,
+        position,
+        timestamp: Date.now(),
+      })
+    }
+  }
+
+  /**
+   * 发送选择变化事件
+   */
+  private emitSelectionChange(): void {
+    if (this.eventBus) {
+      this.eventBus.emit('selection:change', {
+        selectedNodes: this.selectedNode ? [this.selectedNode.id] : [],
+        selectedEdges: [],
+      })
+    }
   }
 
   private setupLighting(): void {
@@ -98,12 +156,17 @@ export class ThreeJSRenderer {
 
   private handleMouseDown(e: MouseEvent): void {
     const clickedNode = this.hitTest3D(e)
+    const rect = this.renderer.domElement.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    const position = this.createPosition(x, y, x, y)
 
     if (clickedNode) {
       if (this.controls) {
         this.controls.enabled = false
       }
 
+      const previousSelectedNode = this.selectedNode
       this.selectedNode = clickedNode
       this.isDragging = true
       this.dragStartPosition = { x: e.clientX, y: e.clientY }
@@ -113,12 +176,31 @@ export class ThreeJSRenderer {
         this.dragNodeStartPosition = { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z }
       }
 
+      // 发送 EventBus 事件
+      this.emitNodeEvent('node:click', clickedNode, position)
+      this.emitNodeEvent('node:drag:start', clickedNode, position)
+      if (previousSelectedNode?.id !== clickedNode.id) {
+        this.emitNodeEvent('node:select', clickedNode, position)
+        if (previousSelectedNode) {
+          this.emitNodeEvent('node:unselect', previousSelectedNode, position)
+        }
+      }
+      this.emitSelectionChange()
+
+      // 向后兼容：保留回调（deprecated）
       this.callbacks.onNodeClick?.(clickedNode, e)
       this.callbacks.onSelectionChange?.(clickedNode)
       this.render(this.nodes, this.edges)
     } else {
       if (this.selectedNode !== null) {
+        const previousSelectedNode = this.selectedNode
         this.selectedNode = null
+
+        // 发送 EventBus 事件
+        this.emitNodeEvent('node:unselect', previousSelectedNode, position)
+        this.emitSelectionChange()
+
+        // 向后兼容：保留回调（deprecated）
         this.callbacks.onSelectionChange?.(null)
         this.render(this.nodes, this.edges)
       }
@@ -127,6 +209,10 @@ export class ThreeJSRenderer {
 
   private handleMouseMove(e: MouseEvent): void {
     const hoveredNode = this.hitTest3D(e)
+    const rect = this.renderer.domElement.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    const position = this.createPosition(x, y, x, y)
 
     if (this.isDragging && this.selectedNode) {
       const dx = (e.clientX - this.dragStartPosition.x) * 0.05
@@ -141,17 +227,40 @@ export class ThreeJSRenderer {
       this.selectedNode.x = this.dragNodeStartPosition.x + dx
       this.selectedNode.y = this.dragNodeStartPosition.y + dy
 
+      // 发送 EventBus 事件
+      this.emitNodeEvent('node:drag', this.selectedNode, position)
+
       this.render(this.nodes, this.edges)
     } else {
       if (hoveredNode !== this.hoveredNode) {
+        const previousHovered = this.hoveredNode
         this.hoveredNode = hoveredNode
         this.renderer.domElement.style.cursor = hoveredNode ? 'pointer' : 'default'
+
+        // 发送 EventBus 事件
+        if (previousHovered) {
+          this.emitNodeEvent('node:mouseleave', previousHovered, position)
+        }
+        if (hoveredNode) {
+          this.emitNodeEvent('node:mouseenter', hoveredNode, position)
+        }
+
         this.render(this.nodes, this.edges)
       }
     }
   }
 
-  private handleMouseUp(): void {
+  private handleMouseUp(e: MouseEvent): void {
+    const rect = this.renderer.domElement.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    const position = this.createPosition(x, y, x, y)
+
+    if (this.isDragging && this.selectedNode) {
+      // 发送 EventBus 事件
+      this.emitNodeEvent('node:drag:end', this.selectedNode, position)
+    }
+
     if (this.isDragging) {
       this.isDragging = false
       if (this.controls) {
@@ -163,6 +272,15 @@ export class ThreeJSRenderer {
   private handleDoubleClick(e: MouseEvent): void {
     const clickedNode = this.hitTest3D(e)
     if (clickedNode) {
+      const rect = this.renderer.domElement.getBoundingClientRect()
+      const x = e.clientX - rect.left
+      const y = e.clientY - rect.top
+      const position = this.createPosition(x, y, x, y)
+
+      // 发送 EventBus 事件
+      this.emitNodeEvent('node:dblclick', clickedNode, position)
+
+      // 向后兼容：保留回调（deprecated）
       this.callbacks.onNodeDoubleClick?.(clickedNode, e)
     }
   }
@@ -171,6 +289,17 @@ export class ThreeJSRenderer {
     if ((e.key === 'Delete' || e.key === 'Backspace') && this.selectedNode) {
       e.preventDefault()
       const nodeToDelete = this.selectedNode
+      const position = this.createPosition(
+        nodeToDelete.x + (nodeToDelete.width || 0) / 2,
+        nodeToDelete.y + (nodeToDelete.height || 0) / 2,
+        nodeToDelete.x + (nodeToDelete.width || 0) / 2,
+        nodeToDelete.y + (nodeToDelete.height || 0) / 2
+      )
+
+      // 发送 EventBus 事件
+      this.emitNodeEvent('node:delete:request', nodeToDelete, position)
+
+      // 向后兼容：保留回调（deprecated）
       this.callbacks.onNodeDelete?.(nodeToDelete)
     }
   }
@@ -376,8 +505,19 @@ export class ThreeJSRenderer {
     }
   }
 
+  /**
+   * @deprecated 使用 EventBus 替代。将在下个版本移除。
+   * 请在构造函数中传入 eventBus 实例，通过 eventBus.on() 监听事件。
+   */
   setCallbacks(callbacks: ThreeJSInteractionCallbacks): void {
     this.callbacks = callbacks
+  }
+
+  /**
+   * 获取事件总线实例
+   */
+  getEventBus(): DAGEventBus | null {
+    return this.eventBus
   }
 
   getSelectedNode(): DAGNode | null {
@@ -385,7 +525,30 @@ export class ThreeJSRenderer {
   }
 
   setSelectedNode(node: DAGNode | null): void {
+    const previousSelectedNode = this.selectedNode
     this.selectedNode = node
+
+    if (node) {
+      const position = this.createPosition(
+        node.x + (node.width || 0) / 2,
+        node.y + (node.height || 0) / 2,
+        node.x + (node.width || 0) / 2,
+        node.y + (node.height || 0) / 2
+      )
+      this.emitNodeEvent('node:select', node, position)
+    }
+    if (previousSelectedNode && previousSelectedNode !== node) {
+      const position = this.createPosition(
+        previousSelectedNode.x + (previousSelectedNode.width || 0) / 2,
+        previousSelectedNode.y + (previousSelectedNode.height || 0) / 2,
+        previousSelectedNode.x + (previousSelectedNode.width || 0) / 2,
+        previousSelectedNode.y + (previousSelectedNode.height || 0) / 2
+      )
+      this.emitNodeEvent('node:unselect', previousSelectedNode, position)
+    }
+    this.emitSelectionChange()
+
+    // 向后兼容：保留回调（deprecated）
     this.callbacks.onSelectionChange?.(node)
     this.render(this.nodes, this.edges)
   }
@@ -399,7 +562,21 @@ export class ThreeJSRenderer {
   }
 
   clearSelection(): void {
+    const previousSelectedNode = this.selectedNode
     this.selectedNode = null
+
+    if (previousSelectedNode) {
+      const position = this.createPosition(
+        previousSelectedNode.x + (previousSelectedNode.width || 0) / 2,
+        previousSelectedNode.y + (previousSelectedNode.height || 0) / 2,
+        previousSelectedNode.x + (previousSelectedNode.width || 0) / 2,
+        previousSelectedNode.y + (previousSelectedNode.height || 0) / 2
+      )
+      this.emitNodeEvent('node:unselect', previousSelectedNode, position)
+    }
+    this.emitSelectionChange()
+
+    // 向后兼容：保留回调（deprecated）
     this.callbacks.onSelectionChange?.(null)
     this.render(this.nodes, this.edges)
   }
@@ -646,5 +823,19 @@ export class ThreeJSRenderer {
     }
 
     this.renderer.domElement.remove()
+  }
+
+  /**
+   * 获取渲染器能力
+   * Three.js 渲染器不支持视口操作，支持动态节点操作，是 3D 渲染器
+   */
+  getCapabilities(): IRendererCapabilities {
+    return {
+      viewport: false,
+      dynamicNodes: true,
+      is3D: true,
+      minimap: false,
+      orbitControls: this.config.enableOrbitControls !== false,
+    }
   }
 }

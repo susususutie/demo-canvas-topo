@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { CanvasRenderer } from '../renderer/CanvasRenderer'
-import type { ViewportState } from '../renderer/CanvasRenderer'
+import { useEffect, useState } from 'react'
+import { useDAGCanvas } from './useDAGCanvas'
 import type { DAGNode, DAGEdge } from '../core/types'
 import veeamLogo from '../assets/veeam_blue.png'
 
@@ -292,125 +291,7 @@ const complexCardsData = {
   ],
 }
 
-function HeightTestCard() {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [testResults, setTestResults] = useState<Array<{ name: string; width: number; height: number | undefined }>>([])
-
-  const testCases = [
-    { name: '最小卡片', config: { headerHeight: 0, title: undefined, description: undefined, buttons: undefined, footerHeight: 0 } },
-    { name: '仅头部', config: { headerHeight: 36, title: undefined, description: undefined, buttons: undefined, footerHeight: 0 } },
-    { name: '头部+标题', config: { headerHeight: 36, title: '测试标题', description: undefined, buttons: undefined, footerHeight: 0 } },
-    { name: '头部+描述', config: { headerHeight: 36, title: undefined, description: '这是一段描述文本', buttons: undefined, footerHeight: 0 } },
-    { name: '完整卡片', config: { headerHeight: 36, title: '完整测试', description: '包含所有元素的完整卡片配置', buttons: [{ id: 'b1', text: '按钮' }], footerHeight: 30 } },
-    { name: '长描述换行', config: { headerHeight: 36, title: '长文本测试', description: '这是一段很长的描述文本，用于测试自动换行功能是否正常工作，需要测试多行文本的显示效果。', buttons: undefined, footerHeight: 0 } },
-  ]
-
-  useEffect(() => {
-    if (!containerRef.current) return
-
-    const container = containerRef.current
-    container.style.position = 'relative'
-    container.style.width = '100%'
-    container.style.minHeight = '800px'
-    container.innerHTML = ''
-
-    const results: Array<{ name: string; width: number; height: number | undefined }> = []
-
-    testCases.forEach((testCase, index) => {
-      const cardNode: DAGNode = {
-        type: 'card',
-        id: `test-${index}`,
-        x: 20,
-        y: 20 + index * 130,
-        width: 300,
-        height: undefined,
-        headerHeight: testCase.config.headerHeight,
-        headerText: testCase.config.headerHeight > 0 ? `测试${testCase.name}` : undefined,
-        headerColor: '#1890ff',
-        headerFontSize: 14,
-        title: testCase.config.title,
-        titleFontSize: 14,
-        titleColor: '#262626',
-        description: testCase.config.description,
-        descriptionFontSize: 12,
-        descriptionMaxLines: 4,
-        descriptionColor: '#8c8c8c',
-        buttons: testCase.config.buttons as any,
-        footerText: testCase.config.footerHeight > 0 ? '页脚信息' : undefined,
-        footerHeight: testCase.config.footerHeight,
-        footerColor: '#999',
-        footerBackgroundColor: '#fafafa',
-        backgroundColor: '#ffffff',
-        borderColor: '#e8e8e8',
-        borderRadius: 8,
-        shadow: true,
-      } as DAGNode
-
-      const canvas = document.createElement('canvas')
-      canvas.width = 320 * 2
-      canvas.height = 120 * 2
-      canvas.style.width = '320px'
-      canvas.style.height = '120px'
-      canvas.style.display = 'block'
-      canvas.style.marginBottom = '10px'
-      canvas.style.border = '1px dashed #ccc'
-      canvas.style.borderRadius = '4px'
-
-      const ctx = canvas.getContext('2d')
-      if (ctx) {
-        ctx.scale(2, 2)
-
-        const tempRenderer = new CanvasRenderer(container, { width: 320, height: 120, enableZoom: false })
-        tempRenderer.render([cardNode], [])
-
-        results.push({
-          name: testCase.name,
-          width: cardNode.width,
-          height: cardNode.height,
-        })
-
-        tempRenderer.destroy()
-      }
-
-      container.appendChild(canvas)
-    })
-
-    setTestResults(results)
-  }, [])
-
-  return (
-    <div style={{ marginTop: 20 }}>
-      <h4 style={{ marginBottom: 12 }}>高度自适应测试结果</h4>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-        <thead>
-          <tr style={{ background: '#f5f5f5' }}>
-            <th style={{ padding: 8, border: '1px solid #ddd', textAlign: 'left' }}>测试用例</th>
-            <th style={{ padding: 8, border: '1px solid #ddd', textAlign: 'right' }}>传入宽度</th>
-            <th style={{ padding: 8, border: '1px solid #ddd', textAlign: 'right' }}>计算高度</th>
-            <th style={{ padding: 8, border: '1px solid #ddd', textAlign: 'right' }}>高度状态</th>
-          </tr>
-        </thead>
-        <tbody>
-          {testResults.map((result, index) => (
-            <tr key={index}>
-              <td style={{ padding: 8, border: '1px solid #ddd' }}>{result.name}</td>
-              <td style={{ padding: 8, border: '1px solid #ddd', textAlign: 'right' }}>{result.width}px</td>
-              <td style={{ padding: 8, border: '1px solid #ddd', textAlign: 'right' }}>
-                {result.height ? `${result.height}px` : 'undefined'}
-              </td>
-              <td style={{ padding: 8, border: '1px solid #ddd', textAlign: 'right', color: result.height ? '#52c41a' : '#ff4d4f' }}>
-                {result.height ? '✓ 已计算' : '✗ 未计算'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
 function InteractiveTestCard() {
-  const containerRef = useRef<HTMLDivElement>(null)
   const [config, setConfig] = useState({
     showHeader: true,
     showGradient: true,
@@ -491,39 +372,52 @@ function InteractiveTestCard() {
     edges: [] as DAGEdge[],
   }
 
+  // 使用核心架构的 Hook
+  const {
+    containerRef,
+    eventBus,
+    setData,
+  } = useDAGCanvas({
+    width: 390,
+    height: config.autoHeight ? 400 : 280,
+    background: '#f0f2f5',
+    enableZoom: false,
+    enableMinimap: false,
+  })
+
+  // 监听 EventBus 事件
   useEffect(() => {
-    if (!containerRef.current) return
+    if (!eventBus) return
 
-    const container = containerRef.current
-    container.innerHTML = ''
+    const unsubscribers: Array<() => void> = []
 
-    const renderer = new CanvasRenderer(container, {
-      width: 390,
-      height: config.autoHeight ? 400 : 280,
-      background: '#f0f2f5',
-      enableZoom: false,
-    })
+    unsubscribers.push(
+      eventBus.on('node:click', (data) => {
+        console.log('Node clicked:', data.node.label || data.node.id)
+      })
+    )
 
-    renderer.setCallbacks({
-      onNodeClick: (node) => {
-        console.log('Node clicked:', node.label || node.id)
-      },
-      onButtonClick: (_node, buttonId, buttonText) => {
-        console.log(`Button clicked: ${buttonText} (${buttonId})`)
-        if (buttonId === 'btn1' && config.buttonLoading) {
+    unsubscribers.push(
+      eventBus.on('button:click', (data) => {
+        console.log(`Button clicked: ${data.buttonText} (${data.buttonId})`)
+        if (data.buttonId === 'btn1' && config.buttonLoading) {
           setTimeout(() => {
             setConfig(prev => ({ ...prev, buttonLoading: false }))
           }, 2000)
         }
-      },
-    })
-
-    renderer.render(testCardData.nodes, testCardData.edges)
+      })
+    )
 
     return () => {
-      renderer.destroy()
+      unsubscribers.forEach(unsub => unsub())
     }
-  }, [JSON.stringify(config)])
+  }, [eventBus, config.buttonLoading])
+
+  // 更新数据
+  useEffect(() => {
+    setData(testCardData.nodes, testCardData.edges)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setData])
 
   return (
     <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
@@ -643,58 +537,66 @@ function ComplexCardsCanvas({ data, width, height }: {
   width: number
   height: number
 }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const rendererRef = useRef<CanvasRenderer | null>(null)
-  const [viewport, setViewport] = useState<ViewportState>({ scale: 1, offsetX: 0, offsetY: 0 })
-  const [selectedNode, setSelectedNode] = useState<DAGNode | null>(null)
   const [lastButtonClick, setLastButtonClick] = useState<string>('')
 
+  // 使用核心架构的 Hook
+  const {
+    containerRef,
+    eventBus,
+    viewport,
+    selectedNode,
+    setData,
+    zoomIn,
+    zoomOut,
+    fitToContent,
+    resetZoom,
+    panTo,
+  } = useDAGCanvas({
+    width,
+    height,
+    background: '#f0f2f5',
+    enableZoom: true,
+    enableMinimap: true,
+    minZoom: 0.5,
+    maxZoom: 2,
+    zoomSpeed: 0.15,
+  })
+
+  // 监听 EventBus 事件
   useEffect(() => {
-    if (!containerRef.current) return
+    if (!eventBus) return
 
-    const container = containerRef.current
-    container.style.position = 'relative'
+    const unsubscribers: Array<() => void> = []
 
-    const renderer = new CanvasRenderer(container, {
-      width,
-      height,
-      background: '#f0f2f5',
-      enableZoom: true,
-      enableMinimap: true,
-      minZoom: 0.5,
-      maxZoom: 2,
-      zoomSpeed: 0.15,
-    })
+    unsubscribers.push(
+      eventBus.on('node:click', (data) => {
+        console.log('Node clicked:', data.node.label || data.node.id)
+      })
+    )
 
-    rendererRef.current = renderer
+    unsubscribers.push(
+      eventBus.on('node:dblclick', (data) => {
+        console.log('Node double-clicked:', data.node.label || data.node.id)
+        panTo(data.node.x + data.node.width / 2, data.node.y + (data.node.height || 0) / 2)
+      })
+    )
 
-    renderer.setCallbacks({
-      onNodeClick: (node) => {
-        console.log('Node clicked:', node.label || node.id)
-      },
-      onNodeDoubleClick: (node) => {
-        console.log('Node double-clicked:', node.label || node.id)
-        renderer.panTo(node.x + node.width / 2, node.y + (node.height || 0) / 2)
-      },
-      onButtonClick: (node, buttonId, buttonText) => {
-        console.log(`Button clicked: ${buttonText} (${buttonId}) on node: ${node.label || node.id}`)
-        setLastButtonClick(`按钮: ${buttonText} - 节点: ${node.label || node.id}`)
-      },
-      onSelectionChange: (node) => {
-        setSelectedNode(node)
-      },
-      onViewportChange: (vp) => {
-        setViewport(vp)
-      },
-    })
-
-    renderer.render(data.nodes, data.edges)
+    unsubscribers.push(
+      eventBus.on('button:click', (data) => {
+        console.log(`Button clicked: ${data.buttonText} (${data.buttonId}) on node: ${data.node.label || data.node.id}`)
+        setLastButtonClick(`按钮: ${data.buttonText} - 节点: ${data.node.label || data.node.id}`)
+      })
+    )
 
     return () => {
-      renderer.destroy()
-      rendererRef.current = null
+      unsubscribers.forEach(unsub => unsub())
     }
-  }, [width, height, data.nodes, data.edges])
+  }, [eventBus, panTo])
+
+  // 设置数据
+  useEffect(() => {
+    setData(data.nodes, data.edges)
+  }, [data.nodes, data.edges, setData])
 
   return (
     <div>
@@ -721,7 +623,7 @@ function ComplexCardsCanvas({ data, width, height }: {
         }}
       >
         <button
-          onClick={() => rendererRef.current?.zoomIn()}
+          onClick={zoomIn}
           style={{
             padding: '4px 12px',
             background: '#1890ff',
@@ -735,7 +637,7 @@ function ComplexCardsCanvas({ data, width, height }: {
           放大
         </button>
         <button
-          onClick={() => rendererRef.current?.zoomOut()}
+          onClick={zoomOut}
           style={{
             padding: '4px 12px',
             background: '#1890ff',
@@ -749,7 +651,7 @@ function ComplexCardsCanvas({ data, width, height }: {
           缩小
         </button>
         <button
-          onClick={() => rendererRef.current?.fitToContent()}
+          onClick={fitToContent}
           style={{
             padding: '4px 12px',
             background: '#52c41a',
@@ -763,7 +665,7 @@ function ComplexCardsCanvas({ data, width, height }: {
           适应内容
         </button>
         <button
-          onClick={() => rendererRef.current?.resetZoom()}
+          onClick={resetZoom}
           style={{
             padding: '4px 12px',
             background: '#722ed1',
@@ -815,8 +717,6 @@ export default function ComplexCardsDemo() {
         </h3>
         <InteractiveTestCard />
       </div>
-
-      <HeightTestCard />
 
       <div
         style={{

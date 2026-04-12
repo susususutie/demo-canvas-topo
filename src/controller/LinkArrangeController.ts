@@ -1,6 +1,9 @@
 import { DAGModel } from '../core/DAGModel'
 import { DAGEventBus, Position } from '../events/DAGEvent'
 import type { DAGNode, DAGEdge } from '../core/types'
+import { createLogger } from '../services/LoggerService'
+
+const logger = createLogger('LinkArrangeController')
 
 export interface LinkArrangeConfig {
   enableDrag: boolean
@@ -21,7 +24,6 @@ export class LinkArrangeController {
   private currentMousePos: Position | null = null
   private selectedNodes: Set<string> = new Set()
   private selectedEdges: Set<string> = new Set()
-  private arrangeLogs: Array<{ timestamp: number; action: string; data: any }> = []
 
   constructor(model: DAGModel, eventBus: DAGEventBus, config?: Partial<LinkArrangeConfig>) {
     this.model = model
@@ -277,22 +279,16 @@ export class LinkArrangeController {
     return { ...this.config }
   }
 
-  log(action: string, data: any): void {
-    const logEntry = {
-      timestamp: Date.now(),
-      action,
-      data,
-    }
-    this.arrangeLogs.push(logEntry)
-    console.log(`[LinkArrangeController] ${action}:`, data)
+  log(action: string, data: unknown): void {
+    logger.log(action, data)
   }
 
-  getLogs(): Array<{ timestamp: number; action: string; data: any }> {
-    return [...this.arrangeLogs]
+  getLogs() {
+    return logger.getLogs()
   }
 
   clearLogs(): void {
-    this.arrangeLogs = []
+    logger.clearLogs()
   }
 }
 

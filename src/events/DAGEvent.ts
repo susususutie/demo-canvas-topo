@@ -76,6 +76,15 @@ export interface DAGEventMap {
   'link:drawing_end': Record<string, never>
   'link:create': { edge: DAGEdge }
   'link:remove': { edge: DAGEdge }
+
+  // 按钮点击事件 (用于 Card 节点内的按钮)
+  'button:click': { node: DAGNode; buttonId: string; buttonText: string; position: Position; timestamp: number }
+
+  // 节点删除请求 (区别于 node:remove，这是用户请求删除，而非已删除)
+  'node:delete:request': NodeEvent
+
+  // 视口变化事件
+  'viewport:change': { scale: number; offsetX: number; offsetY: number; timestamp: number }
 }
 
 export type EventKey = keyof DAGEventMap
