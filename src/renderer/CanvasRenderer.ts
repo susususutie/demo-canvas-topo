@@ -1,4 +1,4 @@
-import type { DAGNode, DAGEdge, DAGNodeCircle, DAGNodeRect, DAGNodeDouble } from '../core/types'
+import type { DAGNode, DAGEdge, DAGNodeCircle, DAGNodeRect, DAGNodeDouble, DAGNodeCube, DAGNodeCylinder, DAGNodeSphere, DAGNodePolyhedron, DAGNodeCard, CardButton } from '../core/types'
 
 export interface CanvasRendererConfig {
   width: number
@@ -18,6 +18,7 @@ export interface InteractionCallbacks {
   onNodeDelete?: (_node: DAGNode) => void
   onSelectionChange?: (_selectedNode: DAGNode | null) => void
   onViewportChange?: (_viewport: ViewportState) => void
+  onButtonClick?: (_node: DAGNode, _buttonId: string, _buttonText: string, _event: MouseEvent) => void
 }
 
 export interface ViewportState {
@@ -313,6 +314,16 @@ export class CanvasRenderer {
     const clickedNode = this.hitTest(worldX, worldY)
 
     if (clickedNode) {
+      if (clickedNode.type === 'card') {
+        const button = this.getButtonAtPosition(clickedNode as DAGNodeCard, worldX, worldY)
+        if (button && !button.disabled) {
+          this.callbacks.onButtonClick?.(clickedNode, button.id, button.text, e)
+        }
+        if (button) {
+          return
+        }
+      }
+
       this.selectedNode = clickedNode
       this.isDragging = true
       this.dragStartX = x
@@ -371,10 +382,20 @@ export class CanvasRenderer {
       const worldX = (x - this.offsetX) / this.scale
       const worldY = (y - this.offsetY) / this.scale
       const hovered = this.hitTest(worldX, worldY)
+
       if (hovered !== this.hoveredNode) {
         this.hoveredNode = hovered
+        if (hovered && hovered.type === 'card') {
+          this.updateButtonHoverState(hovered as DAGNodeCard, worldX, worldY)
+        }
         this.canvas.style.cursor = hovered ? 'grab' : (this.enableZoom ? 'grab' : 'default')
         this.render(this.nodes, this.edges)
+      } else if (hovered && hovered.type === 'card') {
+        const oldHoveredButton = (hovered as DAGNodeCard)._hoveredButtonId
+        this.updateButtonHoverState(hovered as DAGNodeCard, worldX, worldY)
+        if (oldHoveredButton !== (hovered as DAGNodeCard)._hoveredButtonId) {
+          this.render(this.nodes, this.edges)
+        }
       }
     }
   }
@@ -433,6 +454,11 @@ export class CanvasRenderer {
     }
     case 'rect':
     case 'double':
+    case 'cube':
+    case 'cylinder':
+    case 'sphere':
+    case 'polyhedron':
+    case 'card':
       return x >= node.x && x <= node.x + node.width &&
              y >= node.y && y <= node.y + node.height
     default:
@@ -561,6 +587,21 @@ export class CanvasRenderer {
       break
     case 'double':
       this.renderDoubleNode(node as DAGNodeDouble, isSelected, isHovered)
+      break
+    case 'cube':
+      this.renderCubeNode(node as DAGNodeCube, isSelected, isHovered)
+      break
+    case 'cylinder':
+      this.renderCylinderNode(node as DAGNodeCylinder, isSelected, isHovered)
+      break
+    case 'sphere':
+      this.renderSphereNode(node as DAGNodeSphere, isSelected, isHovered)
+      break
+    case 'polyhedron':
+      this.renderPolyhedronNode(node as DAGNodePolyhedron, isSelected, isHovered)
+      break
+    case 'card':
+      this.renderCardNode(node as DAGNodeCard, isSelected, isHovered)
       break
     }
   }
@@ -716,6 +757,617 @@ export class CanvasRenderer {
       ctx.fillText(node.bottomTexts[0], x + halfWidth / 2, y + height - 6)
       ctx.fillText(node.bottomTexts[1], x + halfWidth + gap / 2 + halfWidth / 2, y + height - 6)
     }
+  }
+
+  private renderCubeNode(node: DAGNodeCube, isSelected: boolean, isHovered: boolean): void {
+    const { ctx } = this
+    const { x, y, width, height, backgroundColor = '#e6f7ff', borderColor = '#1890ff', borderWidth = 2, labelColor = '#262626', labelFontSize = 14 } = node
+
+    const offsetX = width * 0.3
+    const offsetY = height * 0.3
+
+    ctx.fillStyle = backgroundColor
+    ctx.strokeStyle = isSelected ? '#1890ff' : (isHovered ? '#40a9ff' : borderColor)
+    ctx.lineWidth = isSelected ? borderWidth + 1 : borderWidth
+
+    if (isSelected) {
+      ctx.shadowColor = 'rgba(24, 144, 255, 0.5)'
+      ctx.shadowBlur = 12
+    } else if (isHovered) {
+      ctx.shadowColor = 'rgba(24, 144, 255, 0.3)'
+      ctx.shadowBlur = 8
+    }
+
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + width, y)
+    ctx.lineTo(x + width + offsetX, y - offsetY)
+    ctx.lineTo(x + offsetX, y - offsetY)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x, y + height)
+    ctx.lineTo(x + offsetX, y + height - offsetY)
+    ctx.lineTo(x + offsetX, y - offsetY)
+    ctx.closePath()
+    ctx.fillStyle = this.adjustColor(backgroundColor, -20)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.moveTo(x + width, y)
+    ctx.lineTo(x + width, y + height)
+    ctx.lineTo(x + width + offsetX, y + height - offsetY)
+    ctx.lineTo(x + width + offsetX, y - offsetY)
+    ctx.closePath()
+    ctx.fillStyle = this.adjustColor(backgroundColor, 20)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.moveTo(x, y + height)
+    ctx.lineTo(x + width, y + height)
+    ctx.lineTo(x + width + offsetX, y + height - offsetY)
+    ctx.lineTo(x + offsetX, y + height - offsetY)
+    ctx.closePath()
+    ctx.fillStyle = backgroundColor
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.shadowBlur = 0
+
+    if (node.label) {
+      ctx.font = `${labelFontSize}px system-ui, sans-serif`
+      ctx.fillStyle = labelColor
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(node.label, x + width / 2 + offsetX * 0.5, y + height / 2 - offsetY * 0.5)
+    }
+  }
+
+  private renderCylinderNode(node: DAGNodeCylinder, isSelected: boolean, isHovered: boolean): void {
+    const { ctx } = this
+    const { x, y, width, height, backgroundColor = '#e6f7ff', borderColor = '#1890ff', borderWidth = 2, labelColor = '#262626', labelFontSize = 14 } = node
+
+    const radiusTop = width / 2
+    const radiusBottom = width / 2
+    const ellipseHeight = height * 0.15
+
+    ctx.fillStyle = backgroundColor
+    ctx.strokeStyle = isSelected ? '#1890ff' : (isHovered ? '#40a9ff' : borderColor)
+    ctx.lineWidth = isSelected ? borderWidth + 1 : borderWidth
+
+    if (isSelected) {
+      ctx.shadowColor = 'rgba(24, 144, 255, 0.5)'
+      ctx.shadowBlur = 12
+    } else if (isHovered) {
+      ctx.shadowColor = 'rgba(24, 144, 255, 0.3)'
+      ctx.shadowBlur = 8
+    }
+
+    ctx.beginPath()
+    ctx.moveTo(x, y + ellipseHeight)
+    ctx.lineTo(x, y + height - ellipseHeight)
+    ctx.ellipse(x, y + height - ellipseHeight, radiusBottom, ellipseHeight, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.ellipse(x, y + height - ellipseHeight, radiusBottom, ellipseHeight, 0, 0, Math.PI)
+    ctx.fillStyle = this.adjustColor(backgroundColor, -30)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.moveTo(x, y + ellipseHeight)
+    ctx.lineTo(x, y + height - ellipseHeight)
+    ctx.ellipse(x, y + ellipseHeight, radiusTop, ellipseHeight, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.ellipse(x, y + ellipseHeight, radiusTop, ellipseHeight, 0, 0, Math.PI)
+    ctx.fillStyle = this.adjustColor(backgroundColor, 30)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.shadowBlur = 0
+
+    if (node.label) {
+      ctx.font = `${labelFontSize}px system-ui, sans-serif`
+      ctx.fillStyle = labelColor
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(node.label, x, y + height / 2)
+    }
+  }
+
+  private renderSphereNode(node: DAGNodeSphere, isSelected: boolean, isHovered: boolean): void {
+    const { ctx } = this
+    const cx = node.x + node.width / 2
+    const cy = node.y + node.height / 2
+    const r = Math.min(node.width, node.height) / 2
+    const { backgroundColor = '#e6f7ff', borderColor = '#1890ff', borderWidth = 2, labelColor = '#262626', labelFontSize = 14 } = node
+
+    const gradient = ctx.createRadialGradient(
+      cx - r * 0.3, cy - r * 0.3, r * 0.1,
+      cx, cy, r
+    )
+    gradient.addColorStop(0, this.adjustColor(backgroundColor, 40))
+    gradient.addColorStop(0.5, backgroundColor)
+    gradient.addColorStop(1, this.adjustColor(backgroundColor, -40))
+
+    ctx.fillStyle = gradient
+    ctx.strokeStyle = isSelected ? '#1890ff' : (isHovered ? '#40a9ff' : borderColor)
+    ctx.lineWidth = isSelected ? borderWidth + 1 : borderWidth
+
+    if (isSelected) {
+      ctx.shadowColor = 'rgba(24, 144, 255, 0.5)'
+      ctx.shadowBlur = 15
+    } else if (isHovered) {
+      ctx.shadowColor = 'rgba(24, 144, 255, 0.3)'
+      ctx.shadowBlur = 10
+    }
+
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.shadowBlur = 0
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(cx - r * 0.3, cy - r * 0.3, r * 0.2, 0, Math.PI * 2)
+    ctx.stroke()
+
+    if (node.label) {
+      ctx.font = `${labelFontSize}px system-ui, sans-serif`
+      ctx.fillStyle = labelColor
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(node.label, cx, cy)
+    }
+  }
+
+  private renderPolyhedronNode(node: DAGNodePolyhedron, isSelected: boolean, isHovered: boolean): void {
+    const { ctx } = this
+    const cx = node.x + node.width / 2
+    const cy = node.y + node.height / 2
+    const r = Math.min(node.width, node.height) / 2
+    const { polyhedronType, backgroundColor = '#e6f7ff', borderColor = '#1890ff', borderWidth = 2, labelColor = '#262626', labelFontSize = 14 } = node
+
+    const faces = this.getPolyhedronFaces(polyhedronType, cx, cy, r)
+
+    ctx.strokeStyle = isSelected ? '#1890ff' : (isHovered ? '#40a9ff' : borderColor)
+    ctx.lineWidth = isSelected ? borderWidth + 1 : borderWidth
+
+    if (isSelected) {
+      ctx.shadowColor = 'rgba(24, 144, 255, 0.5)'
+      ctx.shadowBlur = 12
+    } else if (isHovered) {
+      ctx.shadowColor = 'rgba(24, 144, 255, 0.3)'
+      ctx.shadowBlur = 8
+    }
+
+    faces.forEach((face, index) => {
+      const shade = this.adjustColor(backgroundColor, (index % 3 - 1) * 20)
+      ctx.fillStyle = shade
+      ctx.beginPath()
+      ctx.moveTo(face[0].x, face[0].y)
+      face.slice(1).forEach(point => ctx.lineTo(point.x, point.y))
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    })
+
+    ctx.shadowBlur = 0
+
+    if (node.label) {
+      ctx.font = `${labelFontSize}px system-ui, sans-serif`
+      ctx.fillStyle = labelColor
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(node.label, cx, cy)
+    }
+  }
+
+  private adjustColor(color: string, amount: number): string {
+    const hex = color.replace('#', '')
+    const num = parseInt(hex, 16)
+    const r = Math.max(0, Math.min(255, (num >> 16) + amount))
+    const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amount))
+    const b = Math.max(0, Math.min(255, (num & 0x0000FF) + amount))
+    return `#${(r << 16 | g << 8 | b).toString(16).padStart(6, '0')}`
+  }
+
+  private getPolyhedronFaces(type: string, cx: number, cy: number, r: number): Array<Array<{ x: number; y: number }>> {
+    switch (type) {
+    case 'tetrahedron': {
+      const h = r * 0.866
+      return [
+        [
+          { x: cx, y: cy - h },
+          { x: cx - r, y: cy + h * 0.5 },
+          { x: cx + r, y: cy + h * 0.5 }
+        ]
+      ]
+    }
+    case 'octahedron': {
+      return [
+        [
+          { x: cx, y: cy - r },
+          { x: cx - r, y: cy },
+          { x: cx, y: cy + r }
+        ],
+        [
+          { x: cx, y: cy - r },
+          { x: cx, y: cy + r },
+          { x: cx + r, y: cy }
+        ]
+      ]
+    }
+    case 'icosahedron': {
+      const angles = []
+      for (let i = 0; i < 5; i++) {
+        angles.push((i * 2 * Math.PI) / 5 - Math.PI / 2)
+      }
+      const points = angles.map(a => ({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }))
+      const center = { x: cx, y: cy }
+      return points.map((p, i) => [center, p, points[(i + 1) % 5]])
+    }
+    case 'dodecahedron':
+    default: {
+      const angles = []
+      for (let i = 0; i < 5; i++) {
+        angles.push((i * 2 * Math.PI) / 5 - Math.PI / 2)
+      }
+      const outerR = r
+      const innerR = r * 0.6
+      const points = angles.map((a, i) => ({
+        x: cx + (i % 2 === 0 ? outerR : innerR) * Math.cos(a),
+        y: cy + (i % 2 === 0 ? outerR : innerR) * Math.sin(a)
+      }))
+      return [points]
+    }
+    }
+  }
+
+  private renderCardNode(node: DAGNodeCard, isSelected: boolean, isHovered: boolean): void {
+    const { ctx } = this
+    const {
+      x, y, width, height,
+      backgroundColor = '#ffffff',
+      borderColor = '#d9d9d9',
+      borderWidth = 1,
+      borderRadius = 8,
+      shadow = true,
+      shadowColor = 'rgba(0, 0, 0, 0.1)',
+      shadowBlur = 10,
+      shadowOffsetX = 0,
+      shadowOffsetY = 2
+    } = node
+
+     const padding = 12
+     let headerHeight = node.headerHeight || 0
+     let footerHeight = node.footerHeight || 0
+     const iconSize = node.icon ? (node.iconSize || 40) : 0
+
+     // Store button bounds for hit testing
+     node._buttonBounds = []
+
+    // Draw shadow
+    if (shadow) {
+      ctx.shadowColor = shadowColor
+      ctx.shadowBlur = isSelected ? shadowBlur + 5 : (isHovered ? (node.hoverShadowBlur || shadowBlur + 3) : shadowBlur)
+      ctx.shadowOffsetX = shadowOffsetX
+      ctx.shadowOffsetY = isSelected ? shadowOffsetY + 3 : shadowOffsetY
+    }
+
+    // Draw main card background
+    if (node.gradient) {
+      const angle = (node.gradient.angle || 0) * Math.PI / 180
+      const gradient = ctx.createLinearGradient(
+        x, y,
+        x + width * Math.cos(angle), y + height * Math.sin(angle)
+      )
+      gradient.addColorStop(0, node.gradient.start)
+      gradient.addColorStop(1, node.gradient.end)
+      ctx.fillStyle = gradient
+    } else {
+      ctx.fillStyle = isHovered ? (node.hoverBackgroundColor || backgroundColor) : backgroundColor
+    }
+
+    ctx.strokeStyle = isSelected ? '#1890ff' : (isHovered ? (node.hoverBorderColor || '#40a9ff') : borderColor)
+    ctx.lineWidth = isSelected ? borderWidth + 2 : borderWidth
+
+    ctx.beginPath()
+    if (borderRadius > 0) {
+      ctx.roundRect(x, y, width, height, borderRadius)
+    } else {
+      ctx.rect(x, y, width, height)
+    }
+    ctx.fill()
+    ctx.stroke()
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetX = 0
+    ctx.shadowOffsetY = 0
+
+    // Draw header if exists
+    if (headerHeight > 0) {
+      ctx.beginPath()
+      if (borderRadius > 0) {
+        ctx.roundRect(x, y, width, headerHeight, [borderRadius, borderRadius, 0, 0])
+      } else {
+        ctx.rect(x, y, width, headerHeight)
+      }
+
+      if (node.headerGradient) {
+        const angle = (node.headerGradient.angle || 0) * Math.PI / 180
+        const gradient = ctx.createLinearGradient(
+          x, y,
+          x + width * Math.cos(angle), y + height * Math.sin(angle)
+        )
+        gradient.addColorStop(0, node.headerGradient.start)
+        gradient.addColorStop(1, node.headerGradient.end)
+        ctx.fillStyle = gradient
+      } else {
+        ctx.fillStyle = node.headerColor || '#1890ff'
+      }
+      ctx.fill()
+
+      // Draw header text
+      if (node.headerText) {
+        ctx.font = `bold ${node.headerFontSize || 14}px system-ui, sans-serif`
+        ctx.fillStyle = node.headerTextColor || '#ffffff'
+        ctx.textAlign = 'left'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(node.headerText, x + padding, y + headerHeight / 2, width - padding * 2)
+      }
+
+      // Draw status indicator in header
+      if (node.status) {
+        const statusX = x + padding
+        const statusY = y + headerHeight / 2
+
+        ctx.fillStyle = this.getStatusColor(node.status)
+        ctx.beginPath()
+        ctx.arc(statusX, statusY, 4, 0, Math.PI * 2)
+        ctx.fill()
+
+        if (node.statusText) {
+          ctx.font = '11px system-ui, sans-serif'
+          ctx.fillStyle = '#ffffff'
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(node.statusText, statusX + 12, statusY)
+        }
+      }
+
+      // Draw badge in header
+      if (node.badge && (node.badgePosition === 'header-left' || node.badgePosition === 'header-right')) {
+        const badgeWidth = node.badge.length * 7 + 14
+        const badgeHeight = 18
+        const badgeX = node.badgePosition === 'header-right' ? x + width - badgeWidth - padding : x + padding
+        const badgeY = y + (headerHeight - badgeHeight) / 2
+
+        ctx.fillStyle = node.badgeBackgroundColor || '#ffffff'
+        ctx.beginPath()
+        ctx.roundRect(badgeX, badgeY, badgeWidth, badgeHeight, 4)
+        ctx.fill()
+
+        ctx.font = 'bold 10px system-ui, sans-serif'
+        ctx.fillStyle = node.badgeColor || '#1890ff'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(node.badge, badgeX + badgeWidth / 2, badgeY + badgeHeight / 2)
+      }
+    }
+
+    // Draw icon if exists
+    if (node.icon) {
+      const iconX = node.iconPosition === 'right' ? x + width - iconSize - padding : x + padding
+      const iconY = y + headerHeight + padding
+
+      this.drawImage(node.icon, iconX, iconY, iconSize, iconSize)
+    }
+
+    // Draw content area
+    let contentX = node.icon ? (node.iconPosition === 'right' ? x + padding : x + padding + iconSize + 8) : x + padding
+    let contentWidth = node.icon ? (width - iconSize - padding * 3) : (width - padding * 2)
+    let currentY = y + headerHeight + padding
+
+    // Draw title
+    if (node.title) {
+      ctx.font = `${node.titleFontWeight === 'bold' ? 'bold ' : ''}${node.titleFontSize || 14}px system-ui, sans-serif`
+      ctx.fillStyle = node.titleColor || '#262626'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'top'
+      this.wrapText(ctx, node.title, contentX, currentY, contentWidth, node.titleFontSize || 14)
+      currentY += (node.titleFontSize || 14) + 6
+    }
+
+    // Draw description
+    if (node.description) {
+      const maxLines = node.descriptionMaxLines || 3
+      ctx.font = `${node.descriptionFontSize || 12}px system-ui, sans-serif`
+      ctx.fillStyle = node.descriptionColor || '#8c8c8c'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'top'
+      this.wrapTextWithMaxLines(ctx, node.description, contentX, currentY, contentWidth, (node.descriptionFontSize || 12), maxLines)
+      currentY += (node.descriptionFontSize || 12) * maxLines + 8
+    }
+
+    // Draw buttons
+    if (node.buttons && node.buttons.length > 0) {
+      let buttonY = currentY + 8
+      const buttonHeight = 28
+
+      node.buttons.forEach((button) => {
+        const btnPaddingX = button.paddingX || 12
+        const btnWidth = ctx.measureText(button.text).width + btnPaddingX * 2
+        const btnHeight = buttonHeight
+
+        let btnX: number
+        if (button.position === 'right') {
+          btnX = x + width - btnWidth - padding
+        } else if (button.position === 'center') {
+          btnX = x + (width - btnWidth) / 2
+        } else {
+          btnX = contentX
+        }
+
+        // Store button bounds for hit testing
+        node._buttonBounds = node._buttonBounds || []
+        node._buttonBounds.push({
+          id: button.id,
+          text: button.text,
+          x: btnX,
+          y: buttonY,
+          width: btnWidth,
+          height: btnHeight
+        })
+
+        // Determine if button is hovered
+        const isButtonHovered = node._hoveredButtonId === button.id
+
+        // Draw button background
+        if (isButtonHovered && !button.disabled) {
+          ctx.fillStyle = button.hoverBackgroundColor || this.adjustColor(button.backgroundColor || '#1890ff', -20)
+          ctx.strokeStyle = button.hoverBackgroundColor ? button.hoverBackgroundColor : this.adjustColor(button.backgroundColor || '#1890ff', -30)
+        } else {
+          ctx.fillStyle = button.backgroundColor || '#1890ff'
+          ctx.strokeStyle = button.borderColor || this.adjustColor(button.backgroundColor || '#1890ff', -20)
+        }
+
+        if (button.disabled) {
+          ctx.globalAlpha = 0.5
+        }
+
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        const btnRadius = button.borderRadius || 4
+        if (btnRadius > 0) {
+          ctx.roundRect(btnX, buttonY, btnWidth, btnHeight, btnRadius)
+        } else {
+          ctx.rect(btnX, buttonY, btnWidth, btnHeight)
+        }
+        ctx.fill()
+        ctx.stroke()
+
+        // Draw button text
+        ctx.font = `${button.fontWeight === 'bold' ? 'bold ' : ''}${button.fontSize || 12}px system-ui, sans-serif`
+        ctx.fillStyle = isButtonHovered ? (button.hoverTextColor || '#ffffff') : (button.textColor || '#ffffff')
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(button.text, btnX + btnWidth / 2, buttonY + btnHeight / 2)
+
+        ctx.globalAlpha = 1
+
+        buttonY += btnHeight + (button.marginTop || 8)
+      })
+    }
+
+    // Draw footer if exists
+    if (footerHeight > 0 && node.footerText) {
+      const footerY = y + height - footerHeight
+
+      ctx.fillStyle = node.footerBackgroundColor || '#f5f5f5'
+      ctx.fillRect(x, footerY, width, footerHeight)
+
+      ctx.font = '11px system-ui, sans-serif'
+      ctx.fillStyle = node.footerColor || '#8c8c8c'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(node.footerText, x + padding, footerY + footerHeight / 2, width - padding * 2)
+    }
+
+    // Draw label at bottom
+    if (node.label) {
+      ctx.font = `${node.labelFontSize || 12}px system-ui, sans-serif`
+      ctx.fillStyle = node.labelColor || '#595959'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'bottom'
+      ctx.fillText(node.label, x + width / 2, y + height - 4)
+    }
+  }
+
+  private wrapTextWithMaxLines(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines: number): void {
+    const words = text.split(' ')
+    let line = ''
+    let currentY = y
+    let lineCount = 0
+
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' '
+      const metrics = ctx.measureText(testLine)
+      if (metrics.width > maxWidth && n > 0) {
+        if (lineCount < maxLines - 1) {
+          ctx.fillText(line.trim(), x, currentY)
+          line = words[n] + ' '
+          currentY += lineHeight
+          lineCount++
+        } else {
+          ctx.fillText(line.trim() + '...', x, currentY)
+          return
+        }
+      } else {
+        line = testLine
+      }
+    }
+    if (lineCount < maxLines) {
+      ctx.fillText(line.trim(), x, currentY)
+    }
+  }
+
+  private getButtonAtPosition(node: DAGNodeCard, worldX: number, worldY: number): CardButton | null {
+    if (!node._buttonBounds) return null
+
+    for (const bound of node._buttonBounds) {
+      if (worldX >= bound.x && worldX <= bound.x + bound.width &&
+          worldY >= bound.y && worldY <= bound.y + bound.height) {
+        return node.buttons?.find(b => b.id === bound.id) || null
+      }
+    }
+    return null
+  }
+
+  private updateButtonHoverState(node: DAGNodeCard, worldX: number, worldY: number): void {
+    const hoveredButton = this.getButtonAtPosition(node, worldX, worldY)
+    node._hoveredButtonId = hoveredButton?.id || null
+  }
+
+  private getStatusColor(status: string | undefined): string {
+    switch (status) {
+    case 'success': return '#52c41a'
+    case 'warning': return '#faad14'
+    case 'error': return '#ff4d4f'
+    case 'info': return '#1890ff'
+    default: return '#8c8c8c'
+    }
+  }
+
+  private wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number): void {
+    const words = text.split(' ')
+    let line = ''
+    let currentY = y
+
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' '
+      const metrics = ctx.measureText(testLine)
+      if (metrics.width > maxWidth && n > 0) {
+        ctx.fillText(line.trim(), x, currentY)
+        line = words[n] + ' '
+        currentY += lineHeight
+      } else {
+        line = testLine
+      }
+    }
+    ctx.fillText(line.trim(), x, currentY)
   }
 
   private renderEdge(edge: DAGEdge): void {

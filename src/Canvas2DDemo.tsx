@@ -229,7 +229,7 @@ function DemoCanvas({ data, width, height }: DemoCanvasProps) {
 
 export default function Canvas2DDemo() {
   return (
-    <div style={{ padding: 24, background: '#f0f2f5', minHeight: '100vh' }}>
+    <div style={{ padding: 24, background: '#f0f2f5', minHeight: '100%' }}>
       <h1 style={{ marginBottom: 24, fontSize: 24, fontWeight: 600, color: '#1f1f1f' }}>
         Canvas 2D Renderer Demo
       </h1>

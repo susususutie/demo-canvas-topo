@@ -265,7 +265,7 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
 
 export default function Canvas2DZoomDemo() {
   return (
-    <div style={{ padding: 24, background: '#f0f2f5', minHeight: '100vh' }}>
+    <div style={{ padding: 24, background: '#f0f2f5', minHeight: '100%' }}>
       <h1 style={{ marginBottom: 16, fontSize: 24, fontWeight: 600, color: '#1f1f1f' }}>
         Canvas 2D 缩放与小地图演示
       </h1>

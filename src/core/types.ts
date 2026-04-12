@@ -100,7 +100,124 @@ export interface DAGNodePolyhedron extends DAGNodeBase {
   materialType?: 'solid' | 'wireframe' | 'glass'
 }
 
-export type DAGNode = DAGNodeCircle | DAGNodeRect | DAGNodeDouble | DAGNodeCube | DAGNodeCylinder | DAGNodeSphere | DAGNodePolyhedron
+export interface DAGNodeCard {
+  type: 'card'
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  label?: string
+
+  // Internal state for button interactions
+  _buttonBounds?: ButtonBounds[]
+  _hoveredButtonId?: string | null
+
+  // Header configuration
+  headerHeight?: number
+  headerColor?: string
+  headerText?: string
+  headerTextColor?: string
+  headerFontSize?: number
+
+  // Body configuration
+  backgroundColor?: string
+  borderColor?: string
+  borderWidth?: number
+  borderRadius?: number
+
+  // Content
+  title?: string
+  titleColor?: string
+  titleFontSize?: number
+  titleFontWeight?: 'normal' | 'bold'
+  description?: string
+  descriptionColor?: string
+  descriptionFontSize?: number
+  descriptionMaxLines?: number
+
+  // Image/Icon
+  icon?: string
+  iconSize?: number
+  iconPosition?: 'left' | 'right'
+  image?: string
+  imageWidth?: number
+  imageHeight?: number
+  imageBorderRadius?: number
+
+  // Status and badges
+  badge?: string
+  badgeColor?: string
+  badgeBackgroundColor?: string
+  badgePosition?: 'header-left' | 'header-right' | 'top-left' | 'top-right'
+  status?: 'success' | 'warning' | 'error' | 'info' | 'default'
+  statusColor?: string
+  statusText?: string
+
+  // Footer
+  footerText?: string
+  footerColor?: string
+  footerBackgroundColor?: string
+  footerHeight?: number
+
+  // Interactive elements - Buttons
+  buttons?: CardButton[]
+
+  // Advanced styling
+  gradient?: {
+    start: string
+    end: string
+    angle?: number
+  }
+  headerGradient?: {
+    start: string
+    end: string
+    angle?: number
+  }
+  shadow?: boolean
+  shadowColor?: string
+  shadowBlur?: number
+  shadowOffsetX?: number
+  shadowOffsetY?: number
+
+  // Hover states
+  hoverBackgroundColor?: string
+  hoverBorderColor?: string
+  hoverShadowBlur?: number
+
+  // Labels (bottom)
+  labelColor?: string
+  labelFontSize?: number
+}
+
+export interface CardButton {
+  id: string
+  text: string
+  backgroundColor?: string
+  hoverBackgroundColor?: string
+  textColor?: string
+  hoverTextColor?: string
+  borderColor?: string
+  borderRadius?: number
+  paddingX?: number
+  paddingY?: number
+  fontSize?: number
+  fontWeight?: 'normal' | 'bold'
+  position?: 'left' | 'right' | 'center'
+  marginTop?: number
+  disabled?: boolean
+}
+
+export interface ButtonBounds {
+  id: string
+  text: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type DAGNode = DAGNodeCircle | DAGNodeRect | DAGNodeDouble | DAGNodeCube | DAGNodeCylinder | DAGNodeSphere | DAGNodePolyhedron | DAGNodeCard
 
 export interface DAGEdge {
   id: string
@@ -124,7 +241,7 @@ export interface DAGGraph {
   height: number
 }
 
-export type NodeType = 'circle' | 'rect' | 'double' | 'cube' | 'cylinder' | 'sphere' | 'polyhedron'
+export type NodeType = 'circle' | 'rect' | 'double' | 'cube' | 'cylinder' | 'sphere' | 'polyhedron' | 'card'
 export type ArrowType = 'block' | 'circle' | 'none'
 
 export interface CreateNodeOptions {
