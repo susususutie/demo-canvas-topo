@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useCallback, useState } from 'react'
 import { DAGModel } from '../core/DAGModel'
+import { HistoryManager } from '../core/HistoryManager'
 import { DAGEventBus } from '../events/DAGEvent'
 import { LinkArrangeController, type LinkArrangeConfig } from '../controller/LinkArrangeController'
 import { RendererFactory } from '../renderer/RendererFactory'
@@ -52,6 +53,10 @@ export interface UseDAGCanvasReturn {
   viewport: ViewportState
   /** 选中的节点 */
   selectedNode: DAGNode | null
+  /** 是否可以撤销 */
+  canUndo: boolean
+  /** 是否可以重做 */
+  canRedo: boolean
   /** 渲染当前数据 */
   render: () => void
   /** 批量设置节点和边 */
@@ -80,12 +85,16 @@ export interface UseDAGCanvasReturn {
   connectNodes: (sourceId: string, targetId: string, options?: Partial<DAGEdge>) => DAGEdge | null
   /** 断开两个节点的连接 */
   disconnectNodes: (sourceId: string, targetId: string) => boolean
+  /** 撤销（Ctrl+Z） */
+  undo: () => void
+  /** 重做（Ctrl+Shift+Z / Ctrl+Y） */
+  redo: () => void
 }
 
 /**
  * DAG Canvas Hook
  * 封装核心架构的使用，提供统一的 API
- * 
+ *
  * 架构：Model (DAGModel) → Controller (LinkArrangeController) → EventBus → Renderer
  */
 export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
@@ -94,9 +103,12 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
   const eventBusRef = useRef<DAGEventBus | null>(null)
   const controllerRef = useRef<LinkArrangeController | null>(null)
   const rendererRef = useRef<IViewportRenderer | null>(null)
+  const historyManagerRef = useRef<HistoryManager | null>(null)
 
   const [viewport, setViewport] = useState<ViewportState>({ scale: 1, offsetX: 0, offsetY: 0 })
   const [selectedNode, setSelectedNode] = useState<DAGNode | null>(null)
+  const [canUndo, setCanUndo] = useState(false)
+  const [canRedo, setCanRedo] = useState(false)
 
   // 初始化核心架构
   useEffect(() => {
@@ -113,13 +125,18 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     const model = new DAGModel()
     modelRef.current = model
 
-    // 3. 创建 Controller 实例（业务逻辑控制器）
+    // 3. 创建历史记录管理器并保存初始状态
+    const historyManager = new HistoryManager({ maxHistory: 50 })
+    historyManagerRef.current = historyManager
+    historyManager.push(model.getGraph())
+
+    // 4. 创建 Controller 实例（业务逻辑控制器）
     if (config.enableController !== false) {
       const controller = new LinkArrangeController(model, eventBus, config.controllerConfig)
       controllerRef.current = controller
     }
 
-    // 4. 通过 RendererFactory 创建渲染器（传入 EventBus）
+    // 5. 通过 RendererFactory 创建渲染器（传入 EventBus）
     const renderer = RendererFactory.create(container, {
       type: config.rendererType || '2d',
       width: config.width,
@@ -133,7 +150,7 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     }, eventBus) as IViewportRenderer
     rendererRef.current = renderer
 
-    // 5. 监听 EventBus 事件
+    // 6. 监听 EventBus 事件
     eventBus.on('node:select', (data) => {
       setSelectedNode(data.node)
     })
@@ -151,14 +168,25 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     })
 
     eventBus.on('node:delete:request', (data) => {
-      // 处理删除请求
-      if (modelRef.current) {
+      if (modelRef.current && historyManagerRef.current) {
         modelRef.current.deleteNode(data.node.id)
         setSelectedNode(null)
-        // 触发重新渲染
+        // 删除后推快照（与其他 API 方法保持一致）
+        historyManagerRef.current.push(modelRef.current.getGraph())
+        setCanUndo(historyManagerRef.current.canUndo())
+        setCanRedo(historyManagerRef.current.canRedo())
         const nodes = modelRef.current.getAllNodes()
         const edges = modelRef.current.getAllEdges()
         rendererRef.current?.render(nodes, edges)
+      }
+    })
+
+    // 拖拽结束时保存快照（拖拽过程中不记录，避免快照膨胀）
+    eventBus.on('node:drag:end', () => {
+      if (modelRef.current && historyManagerRef.current) {
+        historyManagerRef.current.push(modelRef.current.getGraph())
+        setCanUndo(historyManagerRef.current.canUndo())
+        setCanRedo(historyManagerRef.current.canRedo())
       }
     })
 
@@ -167,10 +195,12 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
       renderer.destroy()
       eventBus.offAll()
       model.clear()
+      historyManager.clear()
       rendererRef.current = null
       eventBusRef.current = null
       modelRef.current = null
       controllerRef.current = null
+      historyManagerRef.current = null
     }
   }, [config.width, config.height, config.background, config.enableZoom, config.enableMinimap, config.minZoom, config.maxZoom, config.zoomSpeed, config.rendererType, config.enableController, config.controllerConfig])
 
@@ -182,18 +212,61 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     rendererRef.current.render(nodes, edges)
   }, [])
 
+  // 推送快照并更新 canUndo/canRedo 状态
+  const pushHistory = useCallback(() => {
+    if (!modelRef.current || !historyManagerRef.current) return
+    historyManagerRef.current.push(modelRef.current.getGraph())
+    setCanUndo(historyManagerRef.current.canUndo())
+    setCanRedo(historyManagerRef.current.canRedo())
+  }, [])
+
+  // 撤销
+  const undo = useCallback(() => {
+    const snapshot = historyManagerRef.current?.undo()
+    if (snapshot && modelRef.current) {
+      modelRef.current.setGraph(snapshot)
+      setSelectedNode(null)
+      render()
+      setCanUndo(historyManagerRef.current?.canUndo() ?? false)
+      setCanRedo(historyManagerRef.current?.canRedo() ?? false)
+    }
+  }, [render])
+
+  // 重做
+  const redo = useCallback(() => {
+    const snapshot = historyManagerRef.current?.redo()
+    if (snapshot && modelRef.current) {
+      modelRef.current.setGraph(snapshot)
+      setSelectedNode(null)
+      render()
+      setCanUndo(historyManagerRef.current?.canUndo() ?? false)
+      setCanRedo(historyManagerRef.current?.canRedo() ?? false)
+    }
+  }, [render])
+
+  // 键盘快捷键：Ctrl+Z (undo), Ctrl+Shift+Z / Ctrl+Y (redo)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      if (e.key === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        undo()
+      } else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') {
+        e.preventDefault()
+        redo()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [undo, redo])
+
   // 批量设置节点和边
   const setData = useCallback((nodes: DAGNode[], edges: DAGEdge[]) => {
     if (!modelRef.current || !rendererRef.current) return
 
     modelRef.current.clear()
 
-    // 设置节点 - 直接将节点数据传入渲染器
-    // 由于节点类型复杂，使用渲染器直接渲染而非通过 Model 创建
     nodes.forEach(node => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      // 使用 Model 存储节点数据
-      // label 是必填项，如果没有 label 则使用 id 作为默认值
       modelRef.current!.createNode({
         id: node.id,
         type: node.type,
@@ -215,8 +288,6 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
       })
     })
 
-    // 设置边 - 由于边的连接点坐标已提供，直接渲染
-    // 创建边时需要 source 和 target 节点存在
     edges.forEach(edge => {
       modelRef.current!.createEdge({
         id: edge.id,
@@ -231,23 +302,26 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
 
     // 直接使用渲染器渲染原始数据（保持边连接点坐标）
     rendererRef.current.render(nodes, edges)
-  }, [])
+    pushHistory()
+  }, [pushHistory])
 
   // 创建节点
   const createNode = useCallback((options: CreateNodeOptions): DAGNode | undefined => {
     if (!modelRef.current) return undefined
     const node = modelRef.current.createNode(options)
     render()
+    pushHistory()
     return node
-  }, [render])
+  }, [render, pushHistory])
 
   // 创建边
   const createEdge = useCallback((options: CreateEdgeOptions): DAGEdge | null => {
     if (!modelRef.current) return null
     const edge = modelRef.current.createEdge(options)
     render()
+    pushHistory()
     return edge
-  }, [render])
+  }, [render, pushHistory])
 
   // 删除节点
   const deleteNode = useCallback((id: string): boolean => {
@@ -256,9 +330,10 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     if (result) {
       setSelectedNode(null)
       render()
+      pushHistory()
     }
     return result
-  }, [render])
+  }, [render, pushHistory])
 
   // 删除边
   const deleteEdge = useCallback((id: string): boolean => {
@@ -266,9 +341,10 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     const result = modelRef.current.deleteEdge(id)
     if (result) {
       render()
+      pushHistory()
     }
     return result
-  }, [render])
+  }, [render, pushHistory])
 
   // 清空
   const clear = useCallback(() => {
@@ -276,9 +352,10 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     modelRef.current.clear()
     setSelectedNode(null)
     render()
-  }, [render])
+    pushHistory()
+  }, [render, pushHistory])
 
-  // 视口操作
+  // 视口操作（不产生历史记录）
   const zoomIn = useCallback(() => {
     rendererRef.current?.zoomIn()
   }, [])
@@ -309,9 +386,10 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     const edge = controllerRef.current.connectNodes(sourceId, targetId, options)
     if (edge) {
       render()
+      pushHistory()
     }
     return edge
-  }, [createEdge, render])
+  }, [createEdge, render, pushHistory])
 
   // 断开两个节点的连接
   const disconnectNodes = useCallback((sourceId: string, targetId: string): boolean => {
@@ -327,9 +405,10 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     const result = controllerRef.current.disconnectNodes(sourceId, targetId)
     if (result) {
       render()
+      pushHistory()
     }
     return result
-  }, [deleteEdge, render])
+  }, [deleteEdge, render, pushHistory])
 
   return {
     containerRef,
@@ -339,6 +418,8 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     renderer: rendererRef.current,
     viewport,
     selectedNode,
+    canUndo,
+    canRedo,
     render,
     setData,
     createNode,
@@ -353,6 +434,8 @@ export function useDAGCanvas(config: UseDAGCanvasConfig): UseDAGCanvasReturn {
     panTo,
     connectNodes,
     disconnectNodes,
+    undo,
+    redo,
   }
 }
 

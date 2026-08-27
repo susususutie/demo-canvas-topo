@@ -38,21 +38,20 @@ export class EdgeRenderer {
       const sourceNode = nodeMap.get(edge.source)
       const targetNode = nodeMap.get(edge.target)
 
-      // 更新边的端点坐标
-      if (sourceNode) {
-        edge.sourceX = sourceNode.x + sourceNode.width / 2
-        edge.sourceY = sourceNode.y + (sourceNode.height || 0) / 2
-      }
-      if (targetNode) {
-        edge.targetX = targetNode.x + targetNode.width / 2
-        edge.targetY = targetNode.y + (targetNode.height || 0) / 2
+      // 根据节点当前位置计算端点坐标（不修改原始 edge 对象，避免副作用）
+      const effectiveEdge: DAGEdge = {
+        ...edge,
+        sourceX: sourceNode ? sourceNode.x + sourceNode.width / 2 : edge.sourceX,
+        sourceY: sourceNode ? sourceNode.y + (sourceNode.height || 0) / 2 : edge.sourceY,
+        targetX: targetNode ? targetNode.x + targetNode.width / 2 : edge.targetX,
+        targetY: targetNode ? targetNode.y + (targetNode.height || 0) / 2 : edge.targetY,
       }
 
       // 检查是否与选中节点相连
       const isConnectedToSelected =
         (selectedNodeId === edge.source) || (selectedNodeId === edge.target)
 
-      this.renderEdge(edge, isConnectedToSelected)
+      this.renderEdge(effectiveEdge, isConnectedToSelected)
     })
   }
 

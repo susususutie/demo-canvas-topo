@@ -86,8 +86,6 @@ export class CanvasRenderer implements IViewportRenderer {
   private interactionHandler: InteractionHandler
 
   // === 事件系统 ===
-  /** @deprecated 使用 eventBus 替代 */
-  private callbacks: InteractionCallbacks = {}
   private eventBus: DAGEventBus | null = null
 
   constructor(container: HTMLElement, config: CanvasRendererConfig, eventBus?: DAGEventBus) {
@@ -223,7 +221,6 @@ export class CanvasRenderer implements IViewportRenderer {
 
     this.emitViewportChange()
     this.emitZoomChange(previousScale)
-    this.callbacks.onViewportChange?.(this.getViewport())
     this.render(this.nodes, this.edges)
   }
 
@@ -252,7 +249,6 @@ export class CanvasRenderer implements IViewportRenderer {
 
     this.emitViewportChange()
     this.emitPanChange(previousX, previousY)
-    this.callbacks.onViewportChange?.(this.getViewport())
     this.render(this.nodes, this.edges)
   }
 
@@ -284,8 +280,8 @@ export class CanvasRenderer implements IViewportRenderer {
   /**
    * @deprecated 使用 EventBus 替代。将在下个版本移除。
    */
-  setCallbacks(callbacks: InteractionCallbacks): void {
-    this.callbacks = callbacks
+  setCallbacks(_callbacks: InteractionCallbacks): void {
+    // deprecated: 请通过 EventBus 监听事件
   }
 
   getEventBus(): DAGEventBus | null {
@@ -319,8 +315,6 @@ export class CanvasRenderer implements IViewportRenderer {
       this.emitNodeEvent('node:unselect', previousSelectedNode, position)
     }
     this.emitSelectionChange()
-
-    this.callbacks.onSelectionChange?.(node)
     this.render(this.nodes, this.edges)
   }
 
@@ -346,8 +340,6 @@ export class CanvasRenderer implements IViewportRenderer {
       this.emitNodeEvent('node:unselect', previousSelectedNode, position)
     }
     this.emitSelectionChange()
-
-    this.callbacks.onSelectionChange?.(null)
     this.render(this.nodes, this.edges)
   }
 
@@ -427,37 +419,37 @@ export class CanvasRenderer implements IViewportRenderer {
 
   setZoom(scale: number): void {
     this.viewportManager.setZoom(scale)
-    this.callbacks.onViewportChange?.(this.getViewport())
+    this.emitViewportChange()
     this.render(this.nodes, this.edges)
   }
 
   zoomIn(): void {
     this.viewportManager.zoomIn()
-    this.callbacks.onViewportChange?.(this.getViewport())
+    this.emitViewportChange()
     this.render(this.nodes, this.edges)
   }
 
   zoomOut(): void {
     this.viewportManager.zoomOut()
-    this.callbacks.onViewportChange?.(this.getViewport())
+    this.emitViewportChange()
     this.render(this.nodes, this.edges)
   }
 
   fitToContent(): void {
     this.viewportManager.fitToContent(this.calculateContentBounds())
-    this.callbacks.onViewportChange?.(this.getViewport())
+    this.emitViewportChange()
     this.render(this.nodes, this.edges)
   }
 
   resetZoom(): void {
     this.viewportManager.reset()
-    this.callbacks.onViewportChange?.(this.getViewport())
+    this.emitViewportChange()
     this.render(this.nodes, this.edges)
   }
 
   panTo(x: number, y: number): void {
     this.viewportManager.panTo(x, y)
-    this.callbacks.onViewportChange?.(this.getViewport())
+    this.emitViewportChange()
     this.render(this.nodes, this.edges)
   }
 

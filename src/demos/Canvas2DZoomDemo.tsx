@@ -61,6 +61,8 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
     eventBus,
     viewport,
     selectedNode,
+    canUndo,
+    canRedo,
     setData,
     deleteNode,
     zoomIn,
@@ -68,6 +70,8 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
     fitToContent,
     resetZoom,
     panTo,
+    undo,
+    redo,
   } = useDAGCanvas({
     width,
     height,
@@ -160,6 +164,36 @@ function ZoomCanvas({ data, width, height, showControls = true }: {
               flexWrap: 'wrap',
             }}
           >
+            <button
+              onClick={undo}
+              disabled={!canUndo}
+              style={{
+                padding: '4px 12px',
+                background: canUndo ? '#fa8c16' : '#d9d9d9',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 4,
+                cursor: canUndo ? 'pointer' : 'not-allowed',
+                fontSize: 12,
+              }}
+            >
+              撤销 (Ctrl+Z)
+            </button>
+            <button
+              onClick={redo}
+              disabled={!canRedo}
+              style={{
+                padding: '4px 12px',
+                background: canRedo ? '#fa8c16' : '#d9d9d9',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 4,
+                cursor: canRedo ? 'pointer' : 'not-allowed',
+                fontSize: 12,
+              }}
+            >
+              重做 (Ctrl+Y)
+            </button>
             <button
               onClick={zoomIn}
               style={{
